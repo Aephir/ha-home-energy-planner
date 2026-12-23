@@ -1,0 +1,69 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "fuse_overload": { "default": "mdi:fuse", "state": { "on": "mdi:fuse-alert" } },
+      "battery_mismatch": { "default": "mdi:battery-check", "state": { "on": "mdi:battery-alert" } },
+      "at_charger": { "default": "mdi:ev-plug-type2" },
+      "manual_override": { "default": "mdi:hand-back-right-off", "state": { "on": "mdi:hand-back-right" } }
+    },
+    "button": { "replan": { "default": "mdi:calendar-refresh" } },
+    "datetime": {
+      "paused_until": { "default": "mdi:pause-circle-outline" },
+      "battery_paused_until": { "default": "mdi:battery-clock" },
+      "car_paused_until": { "default": "mdi:car-clock" }
+    },
+    "number": {
+      "target_level": { "default": "mdi:battery-charging-80" },
+      "energy_to_add": { "default": "mdi:lightning-bolt" }
+    },
+    "select": {
+      "charge_mode": {
+        "default": "mdi:ev-station",
+        "state": { "smart": "mdi:brain", "charge_now": "mdi:flash", "off": "mdi:flash-off", "manual": "mdi:hand-back-right" }
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:home-lightning-bolt",
+        "state": { "shadow": "mdi:eye-outline", "paused": "mdi:pause-circle", "no_prices": "mdi:currency-usd-off", "active": "mdi:home-lightning-bolt" }
+      },
+      "next_action": { "default": "mdi:clock-start" },
+      "planned_cost": { "default": "mdi:cash" },
+      "planned_savings": { "default": "mdi:piggy-bank" },
+      "sell_price": { "default": "mdi:cash-plus" },
+      "load_forecast": { "default": "mdi:home-analytics" },
+      "peak_phase_current": { "default": "mdi:current-ac" },
+      "battery_planned_mode": {
+        "default": "mdi:home-battery",
+        "state": { "auto": "mdi:robot", "self_use": "mdi:home-battery", "grid_charge": "mdi:transmission-tower-import", "export": "mdi:transmission-tower-export", "idle": "mdi:pause" }
+      },
+      "battery_target_level": { "default": "mdi:battery-arrow-up" },
+      "wear_cost": { "default": "mdi:battery-heart-variant" },
+      "planned_start": { "default": "mdi:clock-start" },
+      "planned_energy": { "default": "mdi:lightning-bolt" },
+      "expected_level": { "default": "mdi:battery-check" },
+      "charge_cost": { "default": "mdi:cash" },
+      "charger_state": {
+        "default": "mdi:ev-station",
+        "state": { "disconnected": "mdi:power-plug-off", "connected": "mdi:power-plug", "charging": "mdi:battery-charging" }
+      },
+      "charger_car": { "default": "mdi:car-electric" }
+    },
+    "switch": {
+      "control": { "default": "mdi:robot", "state": { "off": "mdi:robot-off" } },
+      "export_allowed": { "default": "mdi:transmission-tower-export", "state": { "off": "mdi:transmission-tower-off" } },
+      "safety_watchdog": { "default": "mdi:shield-check", "state": { "off": "mdi:shield-off" } },
+      "battery_automation": { "default": "mdi:home-battery", "state": { "off": "mdi:home-battery-outline" } },
+      "car_automation": { "default": "mdi:car-electric", "state": { "off": "mdi:car-off" } }
+    },
+    "time": { "departure": { "default": "mdi:car-clock" } }
+  },
+  "services": {
+    "pause": { "service": "mdi:pause" },
+    "resume": { "service": "mdi:play" },
+    "replan": { "service": "mdi:calendar-refresh" },
+    "set_departure": { "service": "mdi:car-clock" },
+    "identify_car": { "service": "mdi:car-search" },
+    "set_override": { "service": "mdi:hand-back-right" }
+  }
+}

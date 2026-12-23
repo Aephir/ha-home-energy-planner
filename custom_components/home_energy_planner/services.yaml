@@ -1,0 +1,121 @@
+pause:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: home_energy_planner
+    part:
+      default: all
+      selector:
+        select:
+          translation_key: part
+          options:
+            - all
+            - battery
+    device_id:
+      selector:
+        device:
+          integration: home_energy_planner
+    until:
+      selector:
+        datetime:
+    duration:
+      selector:
+        duration:
+resume:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: home_energy_planner
+    part:
+      default: all
+      selector:
+        select:
+          translation_key: part
+          options:
+            - all
+            - battery
+    device_id:
+      selector:
+        device:
+          integration: home_energy_planner
+replan:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: home_energy_planner
+set_departure:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: home_energy_planner
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: home_energy_planner
+    departure:
+      selector:
+        datetime:
+    target:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+    energy:
+      selector:
+        number:
+          min: 0
+          max: 200
+          unit_of_measurement: kWh
+    mode:
+      selector:
+        select:
+          translation_key: charge_mode
+          options:
+            - smart
+            - charge_now
+            - "off"
+            - manual
+identify_car:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: home_energy_planner
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: home_energy_planner
+    choice:
+      required: true
+      example: charge_now
+      selector:
+        text:
+set_override:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: home_energy_planner
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: home_energy_planner
+    choice:
+      required: true
+      example: "2"
+      selector:
+        text:

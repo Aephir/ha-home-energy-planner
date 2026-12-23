@@ -1,0 +1,23 @@
+{
+  "domain": "home_energy_planner",
+  "name": "Home Energy Planner",
+  "after_dependencies": [
+    "calendar",
+    "mobile_app",
+    "recorder"
+  ],
+  "codeowners": [
+    "@Aephir"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "repairs"
+  ],
+  "documentation": "https://github.com/Aephir/ha-home-energy-planner",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Aephir/ha-home-energy-planner/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

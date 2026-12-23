@@ -1,0 +1,52 @@
+[project]
+name = "ha-home-energy-planner"
+version = "0.1.0"
+description = "Home Assistant integration that plans home battery and EV charging for the lowest cost"
+license = "MIT"
+requires-python = ">=3.13"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["custom_components.home_energy_planner"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PT", "ASYNC", "C4", "D", "TC", "PIE", "RET", "TRY"]
+ignore = [
+  "D203", "D213", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004", "TRY003", "TRY301", "PLR0917", "RUF001", "RUF002", "RUF003",
+  "TC001", "TC002", "TC003", "D401", "D107",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "PLR2004", "PLC0415", "SLF001"]
+"backtest/**" = ["T201"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components"]
+combine-as-imports = true
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+explicit_package_bases = true
+plugins = []
+exclude = ["^tests/", "^backtest/sample/"]
+
+[[tool.mypy.overrides]]
+module = ["pytest_homeassistant_custom_component.*"]
+ignore_missing_imports = true

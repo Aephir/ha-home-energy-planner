@@ -1,0 +1,955 @@
+{
+  "title": "Home Energy Planner",
+  "config": {
+    "step": {
+      "site": {
+        "title": "Grid connection",
+        "description": "Describe the main fuse and the sensors that measure current on each phase. The safety watchdog uses these to keep the fuse from blowing.",
+        "data": {
+          "name": "Name",
+          "phases": "Phases",
+          "fuse_a": "Main fuse",
+          "voltage": "Voltage per phase",
+          "phase_current_sensors": "Phase current sensors",
+          "import_limit_kw": "Import limit"
+        },
+        "data_description": {
+          "name": "Name of the planner device.",
+          "phases": "Number of phases of the grid connection.",
+          "fuse_a": "Rating of the main fuse in amperes.",
+          "voltage": "Nominal phase-to-neutral voltage.",
+          "phase_current_sensors": "One current sensor per phase, in amperes. Pick exactly as many as there are phases.",
+          "import_limit_kw": "Optional hard limit on power drawn from the grid, below what the fuse allows. Leave empty to use the fuse."
+        }
+      },
+      "prices": {
+        "title": "Electricity prices",
+        "description": "The planner needs a price forecast. The sensor must publish future prices in an attribute (for example `forecast`, `raw_today` and `raw_tomorrow`, or `prices`).",
+        "data": {
+          "buy_price_sensor": "Buy price sensor",
+          "spot_price_sensor": "Spot price sensor"
+        },
+        "data_description": {
+          "buy_price_sensor": "Total price you pay per kWh, including tariffs and taxes, with a forecast attribute.",
+          "spot_price_sensor": "Optional raw market price, used to work out what you get for exported power. Without it, exported power is valued at nothing, so the planner never sells on purpose."
+        }
+      },
+      "power": {
+        "title": "Power sensors",
+        "description": "These sensors teach the planner how much power the house uses.",
+        "data": {
+          "load_power_sensor": "House consumption",
+          "load_includes_cars": "Consumption includes car charging",
+          "pv_power_sensor": "Solar production",
+          "grid_power_sensor": "Grid power"
+        },
+        "data_description": {
+          "load_power_sensor": "Power used by the house right now.",
+          "load_includes_cars": "Turn on if the consumption sensor also counts the car chargers. The planner then subtracts charger power before learning.",
+          "pv_power_sensor": "Optional. Live solar production; used to correct the solar forecast over time.",
+          "grid_power_sensor": "Optional. Power through the grid meter, positive when buying. Makes the comparison with the full planner exact; without it the grid energy is estimated."
+        }
+      },
+      "battery_type": {
+        "title": "Home battery",
+        "description": "How the planner can control a home battery, if you have one.",
+        "data": {
+          "battery_type": "Battery control"
+        },
+        "data_description": {
+          "battery_type": "Pick 'Mode select' if the battery or inverter has a select entity with modes such as self use and grid charging."
+        }
+      },
+      "battery": {
+        "title": "Battery entities",
+        "description": "Entities and limits of the home battery. Capacity is entered here because many batteries do not report it reliably.",
+        "data": {
+          "battery_select": "Mode select",
+          "battery_soc_sensor": "State of charge sensor",
+          "battery_controller_switch": "Battery's own controller switch",
+          "battery_status_sensor": "Battery status sensor",
+          "battery_busy_states": "Leave the battery alone when the status says",
+          "battery_capacity_kwh": "Usable capacity",
+          "battery_min_soc": "Lowest level",
+          "battery_max_soc": "Highest level",
+          "battery_max_charge_kw": "Maximum charge power",
+          "battery_max_discharge_kw": "Maximum discharge power",
+          "battery_phase": "Inverter phase"
+        },
+        "data_description": {
+          "battery_select": "Select entity that changes the battery's mode.",
+          "battery_soc_sensor": "Battery level in percent.",
+          "battery_controller_switch": "Optional. A switch that turns on the battery's own automatic controller (for example an 'autopilot'). The planner turns it off while it sets the mode and restores it when it hands back or lets the battery run in its own mode.",
+          "battery_status_sensor": "Optional. A sensor with text that says what the battery is doing, for jobs of its own such as a regular full charge for upkeep.",
+          "battery_busy_states": "Optional. Text to look for in the status, upper or lower case, for example 'full charge'. While it is there the battery stays in its own mode.",
+          "battery_capacity_kwh": "Total capacity of all battery modules together.",
+          "battery_min_soc": "The planner never plans below this level.",
+          "battery_max_soc": "The planner never plans above this level.",
+          "battery_max_charge_kw": "Highest charge power the battery accepts.",
+          "battery_max_discharge_kw": "Highest discharge power the battery delivers.",
+          "battery_phase": "The phase a single-phase inverter is connected to, so the planner keeps that phase within the fuse. Choose 'All phases' for a three-phase inverter."
+        }
+      },
+      "battery_modes": {
+        "title": "Battery modes",
+        "description": "Match what the planner wants to do with the options of the mode select. At least 'use battery' or 'charge from grid' is needed.",
+        "data": {
+          "mode_auto": "Battery decides itself",
+          "mode_self_use": "Use battery for the house",
+          "mode_grid_charge": "Charge from the grid",
+          "mode_export": "Sell to the grid",
+          "mode_idle": "Hold the level"
+        },
+        "data_description": {
+          "mode_auto": "Option of the select that does this. Leave empty if the battery has no such mode.",
+          "mode_self_use": "Option of the select that does this. Leave empty if the battery has no such mode.",
+          "mode_grid_charge": "Option of the select that does this. Leave empty if the battery has no such mode.",
+          "mode_export": "Option of the select that does this. Leave empty if the battery has no such mode.",
+          "mode_idle": "Option of the select that does this. Leave empty if the battery has no such mode: the planner then uses 'Battery decides itself' when it wants to hold."
+        }
+      },
+      "solar": {
+        "title": "Solar forecast",
+        "description": "Optional. Pick solar production forecast sensors, for example Solcast today and tomorrow. Without them the planner assumes no solar production.",
+        "data": {
+          "solar_forecast_sensors": "Forecast sensors",
+          "solar_forecast_field": "Forecast field",
+          "weather_entity": "Weather"
+        },
+        "data_description": {
+          "solar_forecast_sensors": "Sensors whose attributes hold the production forecast.",
+          "solar_forecast_field": "Which estimate to use. For Solcast, `pv_estimate` is the median, `pv_estimate10` a cautious and `pv_estimate90` an optimistic value.",
+          "weather_entity": "Optional. Its cloud cover lets the planner learn clear and cloudy hours apart when it corrects the solar forecast, since trees and buildings only cost production when the sun is out."
+        }
+      },
+      "household": {
+        "title": "Household",
+        "description": "Optional. Who lives here and which modes change how much power the house uses. The planner learns a separate profile for each situation.",
+        "data": {
+          "persons": "Residents",
+          "guests_entity": "Guests present",
+          "vacation_entity": "Vacation mode",
+          "guest_mode_entity": "Guest mode",
+          "holiday_calendar": "Holiday calendar"
+        },
+        "data_description": {
+          "persons": "People whose presence changes the load.",
+          "guests_entity": "On while guests are in the house.",
+          "vacation_entity": "On while the house is empty for a longer time.",
+          "guest_mode_entity": "On while someone is staying over.",
+          "holiday_calendar": "Days with events count as days off."
+        }
+      }
+    },
+    "error": {
+      "phase_count": "Pick one current sensor per phase.",
+      "entity_not_found": "The entity was not found.",
+      "no_price_forecast": "The sensor has no usable price forecast in its attributes.",
+      "soc_range": "The highest level must be above the lowest level.",
+      "no_options": "The select has no options.",
+      "need_modes": "Map at least 'use battery' or 'charge from grid'."
+    },
+    "abort": {
+      "already_configured": "Home Energy Planner is already set up.",
+      "reconfigure_successful": "The setup was changed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Home Energy Planner options",
+        "menu_options": {
+          "costs": "Costs and battery wear",
+          "cars": "Car charging",
+          "control": "Battery control and switching",
+          "watchdog": "Fuse watchdog",
+          "history": "Learn from history"
+        }
+      },
+      "costs": {
+        "title": "Costs and battery wear",
+        "data": {
+          "sell_fee": "Selling fee",
+          "battery_price": "Battery price",
+          "battery_cycles": "Rated cycles",
+          "battery_end_of_life": "Capacity at end of life",
+          "wear_cost_override": "Wear cost override",
+          "battery_charge_efficiency": "Round-trip efficiency",
+          "house_reserve": "Battery reserve for the house"
+        },
+        "data_description": {
+          "sell_fee": "Subtracted from the spot price per kWh you sell.",
+          "battery_price": "What the battery cost. With cycles and end of life this gives the wear cost per kWh. 0 means no wear cost.",
+          "battery_cycles": "Full cycles the maker rates the battery for.",
+          "battery_end_of_life": "Remaining capacity, in percent, after the rated cycles.",
+          "wear_cost_override": "Set a wear cost per kWh directly instead of computing it.",
+          "battery_charge_efficiency": "Share of energy you get back after charging and discharging.",
+          "house_reserve": "When selling, keep at least this share of what the house is expected to need from the battery until the next cheap hours. 0 lets the planner sell whenever it pays; raise it if you end up buying at peak prices."
+        }
+      },
+      "cars": {
+        "title": "Car charging",
+        "data": {
+          "value_cheap_start": "Cheap share at start",
+          "value_cheap_end": "Cheap share at end",
+          "value_days": "Price history",
+          "car_poll_minutes": "Car update interval",
+          "unknown_car_action": "Unknown car",
+          "unknown_car_energy_kwh": "Energy for an unknown car",
+          "unknown_car_departure": "Departure of an unknown car",
+          "identify_minutes": "Wait before asking",
+          "car_solar": "Prefer solar surplus",
+          "car_arrival": "Usual arrival time",
+          "car_far_km": "Far away",
+          "car_reminder": "Plug-in reminder",
+          "car_one_stretch": "Charge in one stretch",
+          "price_forecast": "Prices past the published ones",
+          "price_area": "Price area"
+        },
+        "data_description": {
+          "value_cheap_start": "Energy above the minimum level is only charged when the price is in this cheapest share of recent prices, when the car is empty.",
+          "value_cheap_end": "The cheapest share when the car is nearly full.",
+          "value_days": "Days of past prices that, with all known and estimated prices ahead, define 'cheap'.",
+          "car_poll_minutes": "How often a car that is charging is asked for an update. Idle cars are never woken.",
+          "unknown_car_action": "What to do when a car is plugged in and the planner cannot tell which one it is.",
+          "unknown_car_energy_kwh": "Energy to plan for an unknown car.",
+          "unknown_car_departure": "Departure time to plan for an unknown car.",
+          "identify_minutes": "Minutes to wait for cars to report before asking which car was plugged in.",
+          "car_solar": "Let cars charge when the solar forecast expects surplus, valuing that energy at what it would sell for. Leave off when the panels rarely produce more than the house uses.",
+          "car_arrival": "A car that is away but not far is expected home today at this time, or after the drive home if that is later.",
+          "car_far_km": "Road distance beyond which a car is not expected home today, unless a calendar says when the household is back.",
+          "car_reminder": "Send a notification when a car at home is not plugged in and its charging is planned within an hour.",
+          "car_one_stretch": "Charge each car in the cheapest unbroken stretch instead of scattered cheap slots, so it is not switched on and off. The battery charges before or after it. Scattered slots are used only when they make the whole plan, battery included, clearly cheaper (by more than 1 in your currency). Turn off to let the car use scattered 15-minute slots, which can help a small single-phase inverter fill the battery in the car's gaps.",
+          "price_forecast": "How to estimate prices that are not published yet. The weather forecast needs a price area it knows and internet access; without it, recent days are used.",
+          "price_area": "Day-ahead price area for the weather-based forecast."
+        }
+      },
+      "control": {
+        "title": "Battery control, switching and horizon",
+        "data": {
+          "battery_strategy": "Battery control",
+          "override_min_gain": "Step in when it saves at least",
+          "min_switch_minutes": "Minimum time between battery mode changes",
+          "horizon_hours": "Planning horizon"
+        },
+        "data_description": {
+          "battery_strategy": "Let the planner decide all the time, or let the battery's own automatic mode decide and step in only where Home Assistant's knowledge (cars, an empty house, guests) is worth money.",
+          "override_min_gain": "Expected saving over the published prices, in your currency, before the planner overrides the battery's own mode. Overriding costs nothing, so keep it low; it only keeps the planner from stepping in over differences smaller than the forecasts can tell.",
+          "min_switch_minutes": "Fuse alerts and manual changes are exempt.",
+          "horizon_hours": "How far ahead to plan, as far as prices are known."
+        }
+      },
+      "watchdog": {
+        "title": "Fuse watchdog",
+        "description": "The watchdog lowers or stops car charging when a phase gets close to the fuse limit. It works even when automatic control is off.",
+        "data": {
+          "watchdog_enabled": "Enabled",
+          "confirm": "I understand the fuse is no longer protected",
+          "watchdog_limit_a": "Limit per phase",
+          "watchdog_readings": "Readings before acting",
+          "watchdog_hard_factor": "Act at once above",
+          "watchdog_resume_a": "Resume below",
+          "watchdog_resume_minutes": "Resume after",
+          "watchdog_throttle": "Lower charging current first"
+        },
+        "data_description": {
+          "watchdog_enabled": "Turning this off needs the confirmation below.",
+          "confirm": "Required to turn the watchdog off.",
+          "watchdog_limit_a": "Defaults to the fuse rating.",
+          "watchdog_readings": "Consecutive readings above the limit before acting.",
+          "watchdog_hard_factor": "Multiple of the limit that triggers action on the first reading.",
+          "watchdog_resume_a": "Charging resumes when every phase has been below this for the resume time. Defaults to the limit minus 3 A.",
+          "watchdog_resume_minutes": "How long all phases must stay below the resume level.",
+          "watchdog_throttle": "Reduce the car's charging current before stopping, when the car allows it."
+        }
+      },
+      "history": {
+        "title": "Learn from history",
+        "description": "Seeds the consumption profile from long-term statistics, so plans are useful from day one.",
+        "data": {
+          "bootstrap_sensors": "Power sensors",
+          "bootstrap_days": "Days to read",
+          "bootstrap_end": "Last day",
+          "bootstrap_max_kw": "Ignore hours above"
+        },
+        "data_description": {
+          "bootstrap_sensors": "Sensors to learn from. Defaults to the house consumption sensor.",
+          "bootstrap_days": "How many days back to read.",
+          "bootstrap_end": "Optional. Stop at this day, for example before a change in the house.",
+          "bootstrap_max_kw": "Hourly averages above this are skipped, for example hours with car charging."
+        }
+      }
+    },
+    "error": {
+      "confirm_required": "Confirm that you want to turn the watchdog off."
+    }
+  },
+  "config_subentries": {
+    "charger": {
+      "entry_type": "Charger",
+      "initiate_flow": {
+        "user": "Add charger",
+        "reconfigure": "Change charger"
+      },
+      "step": {
+        "user": {
+          "title": "Charger",
+          "data": {
+            "name": "Name",
+            "switch": "Charging switch",
+            "plugged_sensor": "Plug sensor",
+            "state_sensor": "State sensor",
+            "power_sensor": "Power sensor",
+            "phases": "Phases",
+            "max_amps": "Maximum current",
+            "min_amps": "Minimum current"
+          },
+          "data_description": {
+            "switch": "Switch that starts and stops charging.",
+            "plugged_sensor": "Tells whether a cable is plugged in. Recommended: it stays on after a session ends, unlike most charger states.",
+            "state_sensor": "Tells whether the charger is charging. Needed if there is no plug sensor.",
+            "power_sensor": "Optional. Charging power.",
+            "phases": "Phases the charger uses.",
+            "max_amps": "Highest current per phase.",
+            "min_amps": "Lowest current per phase the car accepts."
+          }
+        },
+        "reconfigure": {
+          "title": "Charger",
+          "data": {
+            "name": "Name",
+            "switch": "Charging switch",
+            "plugged_sensor": "Plug sensor",
+            "state_sensor": "State sensor",
+            "power_sensor": "Power sensor",
+            "phases": "Phases",
+            "max_amps": "Maximum current",
+            "min_amps": "Minimum current"
+          },
+          "data_description": {
+            "switch": "Switch that starts and stops charging.",
+            "plugged_sensor": "Tells whether a cable is plugged in. Recommended: it stays on after a session ends, unlike most charger states.",
+            "state_sensor": "Tells whether the charger is charging. Needed if there is no plug sensor.",
+            "power_sensor": "Optional. Charging power.",
+            "phases": "Phases the charger uses.",
+            "max_amps": "Highest current per phase.",
+            "min_amps": "Lowest current per phase the car accepts."
+          }
+        },
+        "states": {
+          "title": "Charger states",
+          "description": "Which states of the state sensor mean that a car is connected, and which mean that it is charging.",
+          "data": {
+            "connected_states": "Connected",
+            "charging_states": "Charging"
+          }
+        }
+      },
+      "error": {
+        "need_states": "Pick at least one state.",
+        "need_plug_or_state": "Pick a plug sensor or a state sensor, so the planner can tell when a car is plugged in."
+      },
+      "abort": {
+        "reconfigure_successful": "The change was saved."
+      }
+    },
+    "car": {
+      "entry_type": "Car",
+      "initiate_flow": {
+        "user": "Add car",
+        "reconfigure": "Change car"
+      },
+      "step": {
+        "user": {
+          "title": "Car",
+          "description": "Does the car have an integration in Home Assistant?",
+          "data": {
+            "kind": "Kind"
+          },
+          "data_description": {
+            "kind": "Pick 'Without integration' for a car that only plugs in, for example a guest's car."
+          }
+        },
+        "details": {
+          "title": "Car",
+          "data": {
+            "name": "Name",
+            "soc_sensor": "Battery level",
+            "plugged_sensor": "Plugged in",
+            "tracker": "Location",
+            "limit_entity": "Charge limit",
+            "amps_entity": "Charging current",
+            "charge_switch": "Charging switch",
+            "update_button": "Update button",
+            "default_target": "Minimum level",
+            "consumption_kwh_100km": "Consumption",
+            "default_energy_kwh": "Default energy",
+            "capacity_kwh": "Battery capacity",
+            "efficiency": "Charging efficiency",
+            "default_departure": "Usual departure",
+            "charger": "Usual charger"
+          },
+          "data_description": {
+            "soc_sensor": "The car's battery level in percent.",
+            "plugged_sensor": "On while the charging cable is connected.",
+            "tracker": "Optional. Used to tell whether the car is at home and, with its position, how far away it is, so charging can be planned before it is plugged in.",
+            "limit_entity": "Optional. The charge limit set in the car.",
+            "amps_entity": "Optional. Lets the watchdog lower the car's charging current instead of stopping.",
+            "charge_switch": "Optional. The car's own charging switch. The watchdog uses it only as a last resort, when stopping at the charger fails.",
+            "update_button": "Optional. Pressed once when a car is plugged in, to learn which car it is. An idle car is never woken otherwise.",
+            "default_target": "Level to reach by departure, whatever the price. Above it, up to the charge limit set in the car, the car only charges when cheap.",
+            "consumption_kwh_100km": "Energy per 100 km, to estimate the level when the car gets home.",
+            "default_energy_kwh": "Energy to add when the car is plugged in. Cars without an integration cannot report their level.",
+            "capacity_kwh": "Usable battery capacity.",
+            "efficiency": "Share of energy from the wall that ends up in the battery.",
+            "default_departure": "When the car usually leaves.",
+            "charger": "Charger this car normally uses."
+          }
+        },
+        "reconfigure": {
+          "title": "Car",
+          "data": {
+            "name": "Name",
+            "soc_sensor": "Battery level",
+            "plugged_sensor": "Plugged in",
+            "tracker": "Location",
+            "limit_entity": "Charge limit",
+            "amps_entity": "Charging current",
+            "charge_switch": "Charging switch",
+            "update_button": "Update button",
+            "default_target": "Minimum level",
+            "consumption_kwh_100km": "Consumption",
+            "default_energy_kwh": "Default energy",
+            "capacity_kwh": "Battery capacity",
+            "efficiency": "Charging efficiency",
+            "default_departure": "Usual departure",
+            "charger": "Usual charger"
+          },
+          "data_description": {
+            "soc_sensor": "The car's battery level in percent.",
+            "plugged_sensor": "On while the charging cable is connected.",
+            "tracker": "Optional. Used to tell whether the car is at home and, with its position, how far away it is, so charging can be planned before it is plugged in.",
+            "limit_entity": "Optional. The charge limit set in the car.",
+            "amps_entity": "Optional. Lets the watchdog lower the car's charging current instead of stopping.",
+            "charge_switch": "Optional. The car's own charging switch. The watchdog uses it only as a last resort, when stopping at the charger fails.",
+            "update_button": "Optional. Pressed once when a car is plugged in, to learn which car it is. An idle car is never woken otherwise.",
+            "default_target": "Level to reach by departure, whatever the price. Above it, up to the charge limit set in the car, the car only charges when cheap.",
+            "consumption_kwh_100km": "Energy per 100 km, to estimate the level when the car gets home.",
+            "default_energy_kwh": "Energy to add when the car is plugged in. Cars without an integration cannot report their level.",
+            "capacity_kwh": "Usable battery capacity.",
+            "efficiency": "Share of energy from the wall that ends up in the battery.",
+            "default_departure": "When the car usually leaves.",
+            "charger": "Charger this car normally uses."
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "The change was saved."
+      }
+    },
+    "notify_target": {
+      "entry_type": "Phone",
+      "initiate_flow": {
+        "user": "Add phone",
+        "reconfigure": "Change phone"
+      },
+      "step": {
+        "user": {
+          "title": "Phone",
+          "description": "A phone with the Home Assistant app that gets notifications. Each topic shows as one notification that is replaced when it changes, and answering on one phone clears it on the others.",
+          "data": {
+            "device_id": "Phone",
+            "when": "When to notify",
+            "priority": "Priority"
+          },
+          "data_description": {
+            "device_id": "Device from the mobile app integration.",
+            "when": "'Only when home' skips routine notifications while the phone is away. Alerts are always sent.",
+            "priority": "Priority phones always get every alert, such as the fuse watchdog's. When any phone has priority, alerts go only to priority phones."
+          }
+        },
+        "reconfigure": {
+          "title": "Phone",
+          "description": "A phone with the Home Assistant app that gets notifications. Each topic shows as one notification that is replaced when it changes, and answering on one phone clears it on the others.",
+          "data": {
+            "device_id": "Phone",
+            "when": "When to notify",
+            "priority": "Priority"
+          },
+          "data_description": {
+            "device_id": "Device from the mobile app integration.",
+            "when": "'Only when home' skips routine notifications while the phone is away. Alerts are always sent.",
+            "priority": "Priority phones always get every alert, such as the fuse watchdog's. When any phone has priority, alerts go only to priority phones."
+          }
+        }
+      },
+      "error": {
+        "no_notify_service": "This device has no notify action from the mobile app."
+      },
+      "abort": {
+        "reconfigure_successful": "The change was saved."
+      }
+    },
+    "away_calendar": {
+      "entry_type": "Away calendar",
+      "initiate_flow": {
+        "user": "Add away calendar",
+        "reconfigure": "Change away calendar"
+      },
+      "step": {
+        "user": {
+          "title": "Away calendar",
+          "description": "Events in this calendar hint that some residents are away, so the planner expects less consumption. Live presence wins when someone is home.",
+          "data": {
+            "name": "Name",
+            "calendar": "Calendar",
+            "persons": "People away",
+            "keywords": "Trip words"
+          },
+          "data_description": {
+            "calendar": "Calendar to read.",
+            "persons": "Residents the events refer to.",
+            "keywords": "Words or tags that mark a trip, for example travel or #away. Add as many as you like. Only events whose title contains one of them count; upper and lower case are the same. Leave empty to count every event."
+          }
+        },
+        "reconfigure": {
+          "title": "Away calendar",
+          "description": "Events in this calendar hint that some residents are away, so the planner expects less consumption. Live presence wins when someone is home.",
+          "data": {
+            "name": "Name",
+            "calendar": "Calendar",
+            "persons": "People away",
+            "keywords": "Trip words"
+          },
+          "data_description": {
+            "calendar": "Calendar to read.",
+            "persons": "Residents the events refer to.",
+            "keywords": "Words or tags that mark a trip, for example travel or #away. Add as many as you like. Only events whose title contains one of them count; upper and lower case are the same. Leave empty to count every event."
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "The change was saved."
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "fuse_overload": {
+        "name": "Fuse overload"
+      },
+      "battery_mismatch": {
+        "name": "Battery mode mismatch"
+      },
+      "at_charger": {
+        "name": "At charger"
+      },
+      "manual_override": {
+        "name": "Manual override"
+      }
+    },
+    "button": {
+      "replan": {
+        "name": "Plan again"
+      }
+    },
+    "datetime": {
+      "paused_until": {
+        "name": "Paused until"
+      },
+      "battery_paused_until": {
+        "name": "Battery paused until"
+      },
+      "car_paused_until": {
+        "name": "Paused until"
+      },
+      "next_departure": {
+        "name": "Next departure"
+      }
+    },
+    "number": {
+      "minimum_level": {
+        "name": "Minimum level"
+      },
+      "energy_to_add": {
+        "name": "Energy to add"
+      }
+    },
+    "select": {
+      "charge_mode": {
+        "name": "Charge mode",
+        "state": {
+          "smart": "Smart",
+          "charge_now": "Charge now",
+          "off": "Off",
+          "manual": "Manual"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "starting": "Starting",
+          "shadow": "Shadow mode",
+          "paused": "Paused",
+          "no_prices": "No prices",
+          "active": "Active"
+        }
+      },
+      "next_action": {
+        "name": "Next action"
+      },
+      "planned_cost": {
+        "name": "Planned cost"
+      },
+      "planned_savings": {
+        "name": "Planned savings"
+      },
+      "sell_price": {
+        "name": "Sell price"
+      },
+      "load_forecast": {
+        "name": "Expected consumption"
+      },
+      "price_forecast": {
+        "name": "Price forecast",
+        "state": {
+          "weather": "From wind and sun",
+          "recent_days": "From recent days"
+        }
+      },
+      "peak_phase_current": {
+        "name": "Highest phase current"
+      },
+      "battery_planned_mode": {
+        "name": "Planned mode",
+        "state": {
+          "auto": "Battery decides",
+          "self_use": "Use battery",
+          "grid_charge": "Charge from grid",
+          "export": "Sell",
+          "idle": "Hold"
+        }
+      },
+      "battery_target_level": {
+        "name": "Planned level"
+      },
+      "wear_cost": {
+        "name": "Wear cost"
+      },
+      "battery_control": {
+        "name": "Control",
+        "state": {
+          "battery": "Battery decides",
+          "override": "Planner steps in",
+          "planner": "Planner decides"
+        }
+      },
+      "planner_advantage": {
+        "name": "Full planner advantage"
+      },
+      "planned_start": {
+        "name": "Planned start"
+      },
+      "planned_energy": {
+        "name": "Planned energy"
+      },
+      "expected_level": {
+        "name": "Expected level at departure"
+      },
+      "charge_cost": {
+        "name": "Planned charging cost"
+      },
+      "charger_state": {
+        "name": "State",
+        "state": {
+          "unavailable": "Unavailable",
+          "disconnected": "Disconnected",
+          "connected": "Connected",
+          "charging": "Charging"
+        }
+      },
+      "charger_car": {
+        "name": "Car"
+      }
+    },
+    "switch": {
+      "control": {
+        "name": "Automatic control"
+      },
+      "export_allowed": {
+        "name": "Allow selling"
+      },
+      "safety_watchdog": {
+        "name": "Fuse watchdog"
+      },
+      "battery_automation": {
+        "name": "Automatic battery control"
+      },
+      "car_automation": {
+        "name": "Automatic charging"
+      }
+    },
+    "time": {
+      "departure": {
+        "name": "Departure"
+      }
+    }
+  },
+  "exceptions": {
+    "price_sensor_missing": {
+      "message": "The price sensor {entity} is not available yet."
+    },
+    "watchdog_needs_confirmation": {
+      "message": "The fuse watchdog can only be turned off in the integration options, with a confirmation."
+    },
+    "entry_not_found": {
+      "message": "No Home Energy Planner entry with that ID."
+    },
+    "entry_not_loaded": {
+      "message": "Home Energy Planner is not loaded."
+    },
+    "not_a_car": {
+      "message": "Device {device} is not a car of this planner."
+    },
+    "not_a_charger": {
+      "message": "Device {device} is not a charger of this planner."
+    },
+    "bad_choice": {
+      "message": "That choice is not valid here."
+    }
+  },
+  "issues": {
+    "fuse_sensors": {
+      "title": "Fuse watchdog sensors unavailable",
+      "description": "No current reading from {entities}. The watchdog estimates the phase current from house load and car power until the sensors are back. Check the sensors or the device that provides them."
+    },
+    "inputs_unavailable": {
+      "title": "Energy planner is missing inputs",
+      "description": "These inputs have been unavailable for a while. What the planner does instead:\n\n{problems}"
+    },
+    "price_forecast_worse": {
+      "title": "Price forecast is less accurate than recent days",
+      "description": "Over the last {days} days the wind and sun price forecast missed the published spot prices by {error} per kWh on average, against {recent} for the estimate from recent days. The planner uses recent days until the forecast is better again, and keeps checking it. If this lasts, the forecast's sites may need updating; the log and the Price forecast sensor have the details."
+    },
+    "no_prices": {
+      "title": "No price forecast",
+      "description": "The price sensor {entity} has no forecast for the coming hours, so no plan can be made. Until prices return, the battery is handed back to its own automatic mode and cars charge right away."
+    },
+    "watchdog_disabled": {
+      "title": "Fuse watchdog is off",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Turn the fuse watchdog back on",
+            "description": "The fuse watchdog is off, so nothing lowers or stops car charging when the main fuse is close to its limit. Submit to turn it back on."
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "phases": {
+      "options": {
+        "1": "1 phase",
+        "3": "3 phases"
+      }
+    },
+    "battery_phase": {
+      "options": {
+        "all": "All phases",
+        "1": "L1",
+        "2": "L2",
+        "3": "L3"
+      }
+    },
+    "battery_type": {
+      "options": {
+        "none": "No battery",
+        "mode_select": "Mode select"
+      }
+    },
+    "forecast_field": {
+      "options": {
+        "pv_estimate": "Median (pv_estimate)",
+        "pv_estimate10": "Cautious (pv_estimate10)",
+        "pv_estimate90": "Optimistic (pv_estimate90)"
+      }
+    },
+    "unknown_car_action": {
+      "options": {
+        "smart": "Charge cheaply",
+        "charge_now": "Charge now",
+        "off": "Do not charge"
+      }
+    },
+    "price_forecast": {
+      "options": {
+        "weather": "Forecast from wind and sun",
+        "recent": "Same time on recent days"
+      }
+    },
+    "battery_strategy": {
+      "options": {
+        "battery_leads": "Battery decides, planner steps in",
+        "planner": "Planner decides all the time"
+      }
+    },
+    "price_area": {
+      "options": {
+        "none": "None",
+        "DK1": "DK1 (West Denmark)",
+        "DK2": "DK2 (East Denmark)"
+      }
+    },
+    "car_kind": {
+      "options": {
+        "integrated": "With integration",
+        "manual": "Without integration"
+      }
+    },
+    "notify_when": {
+      "options": {
+        "always": "Always",
+        "home": "Only when home"
+      }
+    },
+    "part": {
+      "options": {
+        "all": "Everything",
+        "battery": "Battery"
+      }
+    },
+    "charge_mode": {
+      "options": {
+        "smart": "Smart",
+        "charge_now": "Charge now",
+        "off": "Off",
+        "manual": "Manual"
+      }
+    }
+  },
+  "services": {
+    "pause": {
+      "name": "Pause",
+      "description": "Stop automatic control for a while. The fuse watchdog keeps working.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Planner",
+          "description": "The Home Energy Planner entry."
+        },
+        "part": {
+          "name": "Part",
+          "description": "Everything or only the battery."
+        },
+        "device_id": {
+          "name": "Car",
+          "description": "Pause only this car."
+        },
+        "until": {
+          "name": "Until",
+          "description": "End of the pause."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Length of the pause, instead of an end time. Without either, the pause lasts one hour."
+        }
+      }
+    },
+    "resume": {
+      "name": "Resume",
+      "description": "End a pause.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Planner",
+          "description": "The Home Energy Planner entry."
+        },
+        "part": {
+          "name": "Part",
+          "description": "Everything or only the battery."
+        },
+        "device_id": {
+          "name": "Car",
+          "description": "Resume only this car."
+        }
+      }
+    },
+    "replan": {
+      "name": "Plan again",
+      "description": "Make a new plan now.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Planner",
+          "description": "The Home Energy Planner entry."
+        }
+      }
+    },
+    "set_departure": {
+      "name": "Set departure",
+      "description": "Set when a car leaves next and how much it needs. Applies to the next departure only.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Planner",
+          "description": "The Home Energy Planner entry."
+        },
+        "device_id": {
+          "name": "Car",
+          "description": "Car device of the planner."
+        },
+        "departure": {
+          "name": "Departure",
+          "description": "When the car leaves."
+        },
+        "target": {
+          "name": "Target level",
+          "description": "Level to reach."
+        },
+        "energy": {
+          "name": "Energy",
+          "description": "Energy to add, for a car without integration."
+        },
+        "mode": {
+          "name": "Charge mode",
+          "description": "Charge mode until departure."
+        }
+      }
+    },
+    "identify_car": {
+      "name": "Identify car",
+      "description": "Say which car is at a charger. The same as answering the notification.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Planner",
+          "description": "The Home Energy Planner entry."
+        },
+        "device_id": {
+          "name": "Charger",
+          "description": "Charger device of the planner."
+        },
+        "choice": {
+          "name": "Choice",
+          "description": "Subentry ID of the car, or `charge_now`, `smart` or `off` for a car without integration."
+        }
+      }
+    },
+    "set_override": {
+      "name": "Manual override",
+      "description": "Keep manual control of a charger, or hand it back. The same as answering the notification.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Planner",
+          "description": "The Home Energy Planner entry."
+        },
+        "device_id": {
+          "name": "Charger",
+          "description": "Charger device of the planner."
+        },
+        "choice": {
+          "name": "Choice",
+          "description": "`keep` until unplugged, a number of hours, or `auto` to hand back now."
+        }
+      }
+    }
+  }
+}
