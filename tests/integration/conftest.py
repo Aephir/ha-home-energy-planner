@@ -314,7 +314,9 @@ def setup_entry(
 
 def car_device(hass: HomeAssistant, entry: MockConfigEntry, part: str) -> str:
     """Device id of a part."""
-    device = dr.async_get(hass).async_get_device({(DOMAIN, f"{entry.entry_id}_{part}")})
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, f"{entry.entry_id}_{part}"), entry.entry_id
+    )
     assert device is not None
     return device.id
 
