@@ -32,7 +32,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements_test.txt
       - run: pytest --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=90
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: coverage.xml
