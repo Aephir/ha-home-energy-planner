@@ -2,3 +2,6 @@ pytest-homeassistant-custom-component==0.13.375
 pytest-cov
 ruff
 mypy
+# The versions Home Assistant 2026.10 pins; newer ones break the test plugin.
+habluetooth==7.1.2
+bluetooth-auto-recovery==1.6.4

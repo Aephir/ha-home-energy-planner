@@ -349,7 +349,7 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
                 self._price_history[moment] = float(value)
         if self.options.get(CONF_PRICE_FORECAST) == PRICE_FORECAST_WEATHER:
             forecaster = PriceForecaster(
-                self.hass, str(self.options.get(CONF_PRICE_AREA)), state.price_model
+                self.hass, str(self.options.get(CONF_PRICE_AREA)).upper(), state.price_model
             )
             if forecaster.enabled:
                 self.forecaster = forecaster

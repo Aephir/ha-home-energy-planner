@@ -799,8 +799,8 @@
     "price_area": {
       "options": {
         "none": "None",
-        "DK1": "DK1 (West Denmark)",
-        "DK2": "DK2 (East Denmark)"
+        "dk1": "DK1 (West Denmark)",
+        "dk2": "DK2 (East Denmark)"
       }
     },
     "car_kind": {

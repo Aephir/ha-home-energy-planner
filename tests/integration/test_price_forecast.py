@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 import math
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
+import pytest
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.home_energy_planner.planner.price_model import SOLAR_SITES, WIND_SITES
@@ -226,3 +229,14 @@ async def test_unknown_area_is_off(hass: HomeAssistant) -> None:
     forecaster = PriceForecaster(hass, "none", None)
     assert not forecaster.enabled
     assert not await forecaster.async_update(datetime(2026, 1, 1, tzinfo=UTC), {})
+
+
+@pytest.mark.parametrize("area", ["dk2", "DK2"])
+async def test_price_area_option_reaches_the_forecaster(
+    hass: HomeAssistant, setup_entry: Callable[..., Any], area: str
+) -> None:
+    with patch.object(PriceForecaster, "async_update", AsyncMock(return_value=False)):
+        entry = await setup_entry(options={"price_area": area})
+    forecaster = entry.runtime_data.forecaster
+    assert forecaster is not None
+    assert forecaster.area == "DK2"

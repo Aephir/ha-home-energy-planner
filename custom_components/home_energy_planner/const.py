@@ -165,7 +165,7 @@ CONF_PRICE_AREA: Final = "price_area"
 PRICE_FORECAST_WEATHER: Final = "weather"
 PRICE_FORECAST_RECENT: Final = "recent"
 PRICE_AREA_NONE: Final = "none"
-PRICE_AREAS: Final = (PRICE_AREA_NONE, "DK1", "DK2")
+PRICE_AREAS: Final = (PRICE_AREA_NONE, "dk1", "dk2")
 
 UNKNOWN_SMART: Final = "smart"
 UNKNOWN_NOW: Final = "charge_now"

@@ -152,6 +152,7 @@ async def test_reconfigure_removes_battery(hass: HomeAssistant) -> None:
 async def test_options_flow(hass: HomeAssistant) -> None:
     entry = make_entry(subentries=[])
     entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "price_area": "DK2"})
 
     async def step(step_id: str, data: dict[str, Any]) -> Any:
         result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -188,6 +189,7 @@ async def test_options_flow(hass: HomeAssistant) -> None:
         },
     )
     assert entry.options["unknown_car_action"] == "off"
+    assert entry.options["price_area"] == "dk2"
     assert entry.options["battery_price"] == 62500
     await step("control", {"min_switch_minutes": 10, "horizon_hours": 24})
     assert entry.options["horizon_hours"] == 24

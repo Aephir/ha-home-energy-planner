@@ -625,6 +625,7 @@ class HepOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self._save(user_input, keys)
         d = self._current()
+        d[CONF_PRICE_AREA] = str(d[CONF_PRICE_AREA]).lower()  # accept DK1 and DK2 in capitals
         schema = probatio.Schema(
             {
                 _req(CONF_VALUE_CHEAP_START, d): _number(1, 100, 1, "%"),
