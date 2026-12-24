@@ -14,6 +14,8 @@ from homeassistant.const import (
     SERVICE_TURN_ON,
     STATE_OFF,
     STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
 )
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -75,6 +77,9 @@ OFFER_TIMEOUT = timedelta(minutes=15)
 """Unanswered offer to restart at a lower current: start anyway (car beats battery)."""
 OWN_ECHO_WINDOW = timedelta(minutes=5)
 """How long after a command a matching state change still counts as ours."""
+RESET_WINDOW = timedelta(hours=1)
+MAX_RESETS = 3
+"""Times within the window the battery may leave our mode by itself before we stop correcting it."""
 BUSY_GAP = timedelta(hours=4)
 """A job of the battery's own may go quiet this long (while a car charges) and still be running."""
 BUSY_GAP_FULL = timedelta(minutes=15)
@@ -108,6 +113,9 @@ class Controller:
         self._battery_desired: BatteryIntent | None = None
         self._verify_at: datetime | None = None
         self._battery_retried = False
+        self._battery_option: str | None = None
+        """The last mode the battery reported, kept while it is offline."""
+        self._battery_resets: list[datetime] = []
         self.battery_mismatch = False
         self.battery_held = False
         """The watchdog has stopped the battery's grid charging."""
@@ -163,6 +171,7 @@ class Controller:
             )
         battery = self.coordinator.battery
         if battery is not None:
+            self._battery_option = battery.current_option()
             self._unsubs.append(
                 async_track_state_change_event(self.hass, [battery.select], self._battery_changed)
             )
@@ -177,6 +186,7 @@ class Controller:
         notifier.register("takeover", self._takeover_answer)
         notifier.register("conflict", self._conflict_answer)
         notifier.register("battery_override", self._battery_override_answer)
+        notifier.register("battery_reset", self._battery_override_answer)
         notifier.register("fuse_resume", self._resume_answer)
         notifier.register("battery_plan", self._plan_override_answer)
 
@@ -813,11 +823,18 @@ class Controller:
     # ------------------------------------------------------------- battery
 
     async def _battery_changed(self, event: Event[EventStateChangedData]) -> None:
-        """Notice a battery mode chosen by hand while the planner is in control."""
+        """Notice a battery mode chosen by hand while the planner is in control.
+
+        Going offline is not a choice, so the mode is compared with the last one
+        the battery reported. A battery that returns to its automatic mode with
+        nobody asking for it has reset itself, and gets the planned mode back.
+        """
         new = event.data["new_state"]
-        old = event.data["old_state"]
         coordinator = self.coordinator
-        if new is None or old is None or new.state == old.state:
+        if new is None or new.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
+        before, self._battery_option = self._battery_option, new.state
+        if before is None or new.state == before:
             return
         if coordinator.contexts.is_ours(new.context):
             return
@@ -839,6 +856,14 @@ class Controller:
             and battery.options.get(self._battery_desired) == new.state
         ):
             return  # the battery reported our own command late
+        if (
+            battery is not None
+            and new.context.user_id is None
+            and new.context.parent_id is None
+            and new.state == battery.options.get(BatteryIntent.AUTO)
+        ):
+            await self._async_battery_reset()
+            return
         self._set_battery_override(None, True)
         self._fire("manual_override", battery=True, state=new.state)
         await coordinator.notifier.async_send(
@@ -850,7 +875,34 @@ class Controller:
         )
         coordinator.async_update_listeners()
 
+    async def _async_battery_reset(self) -> None:
+        """The battery went back to its automatic mode by itself."""
+        coordinator = self.coordinator
+        if coordinator.state.battery_manual_until is not None:
+            return
+        now = dt_util.utcnow()
+        self._battery_resets = [t for t in self._battery_resets if now - t < RESET_WINDOW]
+        if len(self._battery_resets) < MAX_RESETS:
+            self._battery_resets.append(now)
+            _LOGGER.info("The battery left the planned mode by itself; setting it again")
+            self._fire("battery_reset")
+            await coordinator.async_request_refresh()
+            return
+        _LOGGER.warning("The battery keeps going back to its automatic mode; leaving it there")
+        await self.async_handback(quiet=True)
+        self._set_battery_override(None, True)
+        await coordinator.notifier.async_send(
+            "battery_reset",
+            "Battery does not keep the planned mode",
+            f"The battery went back to its automatic mode {MAX_RESETS + 1} times within an "
+            "hour. The planner leaves it there until you hand it back.",
+            [("2", "Try again in 2 h"), ("auto", "Try again now")],
+            alert=True,
+        )
+        coordinator.async_update_listeners()
+
     def _set_battery_override(self, until: datetime | None, active: bool) -> None:
+        self._battery_resets.clear()
         state = self.coordinator.state
         state.battery_manual_until = (until.isoformat() if until else "") if active else None
         self._battery_desired = None

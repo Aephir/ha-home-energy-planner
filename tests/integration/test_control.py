@@ -22,6 +22,7 @@ from custom_components.home_energy_planner.const import (
     EVENT_ACTION,
 )
 from custom_components.home_energy_planner.coordinator import HepCoordinator
+from custom_components.home_energy_planner.planner.models import BatteryIntent
 
 from .conftest import (
     AUTOPILOT,
@@ -387,6 +388,108 @@ async def test_manual_battery_change_is_respected(
     assert coordinator.state.battery_manual_until is None
     await refresh(hass, entry)
     assert hass.states.get(BATTERY_SELECT).state == planned  # type: ignore[union-attr]
+
+
+async def _planned_charging(hass: HomeAssistant, entry: MockConfigEntry) -> HepCoordinator:
+    """Put the planner in control with the battery charging from the grid."""
+    coordinator = coordinator_of(entry)
+    await turn(hass, "switch.energy_automatic_control", True)
+    controller = coordinator.controller
+    controller._battery_intent = lambda now: (BatteryIntent.GRID_CHARGE, True)  # type: ignore[method-assign]
+    await refresh(hass, entry)
+    assert hass.states.get(BATTERY_SELECT).state == "Charge now"  # type: ignore[union-attr]
+    return coordinator
+
+
+async def _battery_reports(
+    hass: HomeAssistant, option: str, context: Context | None = None
+) -> None:
+    """The battery reports a mode without a command from Home Assistant."""
+    state = hass.states.get(BATTERY_SELECT)
+    assert state is not None
+    hass.states.async_set(BATTERY_SELECT, option, state.attributes, context=context or Context())
+    await hass.async_block_till_done()
+
+
+async def test_battery_going_back_to_automatic_by_itself_is_corrected(
+    hass: HomeAssistant,
+    setup_entry: Callable[..., Any],
+    notify_calls: list[ServiceCall],
+    freezer: Any,
+) -> None:
+    entry = await setup_entry()
+    coordinator = await _planned_charging(hass, entry)
+    freezer.tick(timedelta(hours=2))
+    await _battery_reports(hass, "Automatic")
+    await refresh(hass, entry)
+    assert hass.states.get(BATTERY_SELECT).state == "Charge now"  # type: ignore[union-attr]
+    assert coordinator.state.battery_manual_until is None
+    assert not any("battery_override" in t for t in tags(notify_calls))
+
+
+async def test_battery_that_keeps_resetting_gets_its_own_mode_and_an_alert(
+    hass: HomeAssistant, setup_entry: Callable[..., Any], notify_calls: list[ServiceCall]
+) -> None:
+    entry = await setup_entry()
+    coordinator = await _planned_charging(hass, entry)
+    for _ in range(3):
+        await _battery_reports(hass, "Automatic")
+        await refresh(hass, entry)
+        assert hass.states.get(BATTERY_SELECT).state == "Charge now"  # type: ignore[union-attr]
+    await _battery_reports(hass, "Automatic")
+    await refresh(hass, entry)
+    assert hass.states.get(BATTERY_SELECT).state == "Automatic"  # type: ignore[union-attr]
+    assert hass.states.get(AUTOPILOT).state == "on"  # type: ignore[union-attr]
+    assert "battery: manual" in coordinator.data.would_do
+    assert sum("battery_reset" in t for t in tags(notify_calls)) == 1
+
+    await answer(hass, entry, "battery_reset", "auto")
+    await refresh(hass, entry)
+    assert hass.states.get(BATTERY_SELECT).state == "Charge now"  # type: ignore[union-attr]
+
+
+async def test_battery_resets_far_apart_do_not_add_up(
+    hass: HomeAssistant, setup_entry: Callable[..., Any], freezer: Any
+) -> None:
+    entry = await setup_entry()
+    coordinator = await _planned_charging(hass, entry)
+    for _ in range(5):
+        freezer.tick(timedelta(minutes=50))
+        await _battery_reports(hass, "Automatic")
+        await refresh(hass, entry)
+        assert hass.states.get(BATTERY_SELECT).state == "Charge now"  # type: ignore[union-attr]
+    assert coordinator.state.battery_manual_until is None
+
+
+async def test_battery_offline_for_a_moment_is_not_a_manual_change(
+    hass: HomeAssistant, setup_entry: Callable[..., Any], notify_calls: list[ServiceCall]
+) -> None:
+    entry = await setup_entry()
+    coordinator = await _planned_charging(hass, entry)
+    for option in ("unavailable", "unknown", "Charge now"):
+        await _battery_reports(hass, option)
+    await refresh(hass, entry)
+    assert coordinator.state.battery_manual_until is None
+    assert not any("battery_override" in t for t in tags(notify_calls))
+
+    # Another mode after the outage was chosen by someone.
+    for option in ("unavailable", "Sell now"):
+        await _battery_reports(hass, option)
+    await refresh(hass, entry)
+    assert hass.states.get(BATTERY_SELECT).state == "Sell now"  # type: ignore[union-attr]
+    assert "battery: manual" in coordinator.data.would_do
+
+
+async def test_automatic_chosen_by_a_person_is_respected(
+    hass: HomeAssistant, setup_entry: Callable[..., Any], notify_calls: list[ServiceCall]
+) -> None:
+    entry = await setup_entry()
+    coordinator = await _planned_charging(hass, entry)
+    await _battery_reports(hass, "Automatic", Context(user_id="someone"))
+    await refresh(hass, entry)
+    assert hass.states.get(BATTERY_SELECT).state == "Automatic"  # type: ignore[union-attr]
+    assert "battery: manual" in coordinator.data.would_do
+    assert any("battery_override" in t for t in tags(notify_calls))
 
 
 async def test_fuse_room_lowers_car_current(

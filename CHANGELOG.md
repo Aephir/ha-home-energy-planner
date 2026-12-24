@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (2026-12-24)
+
+- A battery that goes back to its own automatic mode by itself, for example at midnight, gets the planned mode again. It was taken for a manual change, which stopped the planner until someone answered. If it happens four times within an hour, the planner leaves the battery alone and sends an alert.
+- A battery that is offline for a moment is no longer taken for a manual change.
+
 ## 0.1.0 (2026-12-23)
 
 First version.

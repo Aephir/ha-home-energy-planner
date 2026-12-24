@@ -397,6 +397,7 @@ Notifications go to the phones you add as **Phone** entries. They follow a few r
 | Switched by hand | Someone turned a charger on or off outside the planner. Automatic control pauses for that charger until the car is unplugged. | Keep manual, 2 h, 6 h, Back to automatic |
 | Battery under planner control | The battery's own controller was turned off (when the planner decides all the time). | Undo |
 | Planner steps in for the battery | The battery leads, and the planner overrides it: what it does, until when, why, and the expected saving. Cleared when the override ends. | Let the battery decide |
+| Battery does not keep the planned mode | The battery went back to its automatic mode four times within an hour. The planner leaves it there until you answer or hand it back. Alert. | Try again in 2 h, Try again now |
 | Battery mode changed by hand | Someone changed the battery's mode outside the planner. The planner leaves the battery alone until you answer or hand it back. | Keep manual, 2 h, 6 h, Back to automatic |
 | EV Smart Charging is also active | Automatic control is on while EV Smart Charging's "Smart charging activated" switch is on, so both would switch the same charger. Alert. | Turn it off (then Undo) |
 | Battery grid charging stopped | The fuse watchdog stopped the battery charging from the grid. Alert. | – |
@@ -408,9 +409,11 @@ Notifications go to the phones you add as **Phone** entries. They follow a few r
 
 A change of a charger switch is not counted as "by hand" when it matches what the planner asked for in the last 5 minutes (cloud chargers often report a command late), or when the charger switched off because the session ended (the car is full). The same applies to the battery's mode.
 
+The battery going offline for a while is not counted either, as long as it comes back in the same mode. When the battery returns to its own automatic mode without anyone choosing it in Home Assistant (some batteries do this at midnight), the planner sets the planned mode again. After the fourth time within an hour it leaves the battery in its automatic mode and sends an alert. A choice of the automatic mode in the battery's own app looks the same to Home Assistant, so to keep the planner away from the battery, turn off **Automatic battery control** instead.
+
 ## Events
 
-The planner fires `home_energy_planner_action` whenever it does something, with `entry_id`, `type` and details. Types: `charger`, `battery_mode`, `battery_takeover`, `battery_handback`, `battery_override`, `battery_override_declined`, `watchdog`, `manual_override`, `identified`, `car_amps`, `car_mode`, `conflict_resolved`. Use them for your own logging or automations.
+The planner fires `home_energy_planner_action` whenever it does something, with `entry_id`, `type` and details. Types: `charger`, `battery_mode`, `battery_takeover`, `battery_handback`, `battery_override`, `battery_override_declined`, `battery_reset`, `watchdog`, `manual_override`, `identified`, `car_amps`, `car_mode`, `conflict_resolved`. Use them for your own logging or automations.
 
 ## How the plan is made
 
