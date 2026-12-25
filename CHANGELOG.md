@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Away calendars recognise trips by the country, region or larger city in the title, and who is away by the names in it, in upper or lower case. When nobody is named, everyone is away unless the calendar is set to certain residents.
+- New options under **Trips and return**: residents whose absence means the house is empty, names for groups, and the time you are home on the last day of a trip entered in whole days (07:00).
+- On the first day of a trip the calendar decides, even while people are still home. From the second day, someone who is home counts as home.
+- Nobody is expected home before they could be back from where their phone is.
+- When everyone is far away and no calendar says when you are back, a notification asks for the day. It can also be set in the new **Expected home** entity.
+- The average consumption is kept per set of people at home, in the diagnostics, to see whether it makes a difference. The plan does not use it.
+
 ## 0.1.1 (2026-12-24)
 
 - A battery that goes back to its own automatic mode by itself, for example at midnight, gets the planned mode again. It was taken for a manual change, which stopped the planner until someone answered. If it happens four times within an hour, the planner leaves the battery alone and sends an alert.

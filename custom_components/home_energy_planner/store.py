@@ -73,6 +73,15 @@ class RuntimeState:
     price_model: dict[str, Any] | None = None
     """The fitted price forecast model."""
 
+    return_at: str | None = None
+    """When the household is back, as answered by someone."""
+
+    return_ask_after: str | None = None
+    """Do not ask for the day of return before this; empty string once asked."""
+
+    usage_by_people: dict[str, list[float]] = field(default_factory=dict)
+    """House load by day kind, who is home and hour: average kW and number of quarters."""
+
     shadow: dict[str, Any] | None = None
     """Running totals of the actual cost and the full planner's cost."""
 

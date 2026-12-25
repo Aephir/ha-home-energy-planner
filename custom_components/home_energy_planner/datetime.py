@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 
 from homeassistant.components.datetime import DateTimeEntity
 from homeassistant.core import HomeAssistant
@@ -47,6 +48,8 @@ async def async_setup_entry(
                 BATTERY_DEVICE,
             )
         )
+    if coordinator.trips.persons:
+        entities.append(ExpectedHome(coordinator, "expected_home"))
     async_add_entities(entities)
     for car_id in coordinator.cars:
 
@@ -103,4 +106,29 @@ class PausedUntil(HepEntity, DateTimeEntity):
         await self.coordinator.store.async_save()
         self.coordinator.request_replan()
         await self.coordinator.async_request_refresh()
+        self.async_write_ha_state()
+
+
+class ExpectedHome(HepEntity, DateTimeEntity):
+    """When the household is back from a trip, as set by hand or in the notification.
+
+    Counts while nobody is home, and is cleared when someone comes home. A time
+    in the past clears it.
+    """
+
+    _unrecorded_attributes = frozenset({"trips"})
+
+    @property
+    def native_value(self) -> datetime | None:
+        """The stored return, if any."""
+        return self.coordinator.trips.return_at
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The trips read from the calendars."""
+        return self.coordinator.trips.attributes()
+
+    async def async_set_value(self, value: datetime) -> None:
+        """Set the return."""
+        await self.coordinator.trips.async_set_return(value)
         self.async_write_ha_state()

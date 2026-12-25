@@ -11,7 +11,16 @@ from homeassistant.util import dt as dt_util
 from .const import CONF_NOTIFY_SERVICE
 from .coordinator import HepConfigEntry
 
-TO_REDACT = {CONF_NOTIFY_SERVICE, "tracker", "device_id", "persons", "latitude", "longitude"}
+TO_REDACT = {
+    CONF_NOTIFY_SERVICE,
+    "tracker",
+    "device_id",
+    "persons",
+    "leads",
+    "name_groups",
+    "latitude",
+    "longitude",
+}
 
 
 async def async_get_config_entry_diagnostics(
@@ -21,6 +30,12 @@ async def async_get_config_entry_diagnostics(
     coordinator = entry.runtime_data
     state = coordinator.state
     plan = coordinator.plan
+    people = {p: f"resident {i}" for i, p in enumerate(coordinator.trips.persons, 1)}
+
+    def anonymous(key: str) -> str:
+        day, home, hour = key.split("|")
+        return f"{day}|{'+'.join(people.get(p, p) for p in home.split('+'))}|{hour}"
+
     return {
         "data": async_redact_data(dict(entry.data), TO_REDACT),
         "options": async_redact_data(dict(entry.options), TO_REDACT),
@@ -57,6 +72,7 @@ async def async_get_config_entry_diagnostics(
             ),
             "reasons": coordinator.override_reasons,
         },
+        "usage_by_people": {anonymous(k): v for k, v in state.usage_by_people.items()},
         "shadow": coordinator.shadow_summary(),
         "solar_correction": coordinator.solar_model.table(),
         "chargers": coordinator.data.chargers,

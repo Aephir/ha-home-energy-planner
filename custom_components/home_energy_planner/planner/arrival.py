@@ -36,6 +36,17 @@ def straight_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * EARTH_KM * math.asin(math.sqrt(min(1.0, a)))
 
 
+FLIGHT_KMH = 800.0
+FLIGHT_EXTRA_HOURS = 3.0
+"""Getting to and from airports."""
+
+
+def fastest_return(km: float) -> timedelta:
+    """The least time to get home from ``km`` away in a straight line, by road or by air."""
+    drive = km * ROAD_FACTOR / DRIVE_KMH
+    return timedelta(hours=min(drive, km / FLIGHT_KMH + FLIGHT_EXTRA_HOURS))
+
+
 @dataclass(frozen=True, slots=True)
 class Arrival:
     """An expected plug-in."""

@@ -1,6 +1,6 @@
 [project]
 name = "ha-home-energy-planner"
-version = "0.1.1"
+version = "0.2.0"
 description = "Home Assistant integration that plans home battery and EV charging for the lowest cost"
 license = "MIT"
 requires-python = ">=3.13"
@@ -33,6 +33,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "PLR2004", "PLC0415", "SLF001"]
 "backtest/**" = ["T201"]
+"tools/**" = ["E501", "D"]
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true

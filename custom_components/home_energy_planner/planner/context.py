@@ -1,15 +1,19 @@
 """Work out who is expected home and what kind of day each slot is.
 
 Live presence wins for the near future. Further ahead, household members are
-expected home unless a calendar hint says otherwise. Calendar hints are not
-taken as fact for the present: someone who is home now is home.
+expected home unless a calendar hint says otherwise, they are too far away to be
+back by then, or someone said when the household returns.
+
+On the first day of a trip the calendar decides, whoever is still home: they
+can leave at any time that day. From the second day, someone who is home is
+taken not to be on that trip.
 """
 
 from __future__ import annotations
 
 from bisect import bisect_right
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
 from .load_forecast import DayKind, LoadContext, Occupancy
@@ -24,6 +28,8 @@ class AwayHint:
     start: datetime
     end: datetime
     people: frozenset[str]
+    place: str | None = None
+    """What in the title made it a trip."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +45,14 @@ class HouseholdState:
     guest_mode: bool = False
     hints: Sequence[AwayHint] = field(default_factory=tuple)
     holidays: Collection[date] = field(default_factory=frozenset)
+    leads: frozenset[str] = frozenset()
+    """When all of these are away, the others are taken to be away too."""
+
+    travel: Mapping[str, timedelta] = field(default_factory=dict)
+    """The least time each member needs to get home from where they are."""
+
+    return_at: datetime | None = None
+    """When the household is back, as answered by someone. Counts while nobody is home."""
 
 
 def day_kind(moment: datetime, holidays: Collection[date]) -> DayKind:
@@ -48,17 +62,71 @@ def day_kind(moment: datetime, holidays: Collection[date]) -> DayKind:
     return DayKind.WORKDAY
 
 
+def _all_away(away: set[str], leads: frozenset[str], everyone: Collection[str]) -> set[str]:
+    """Add the members who follow the leads."""
+    return away | set(everyone) if leads and leads <= away else away
+
+
+def _is_first_day(hint: AwayHint, now: datetime) -> bool:
+    """Whether the trip starts today or later."""
+    return now.date() <= hint.start.astimezone(now.tzinfo).date()
+
+
 def expected_home(state: HouseholdState, moment: datetime) -> set[str]:
     """Household members expected home at ``moment``."""
     if state.vacation:
         return set()
-    if moment - state.now < LIVE_PRESENCE_WINDOW:
-        return {person for person, home in state.home_now.items() if home}
+    home_now = {person for person, home in state.home_now.items() if home}
+    live = moment - state.now < LIVE_PRESENCE_WINDOW
+    if live and not any(
+        hint.start <= moment < hint.end and _is_first_day(hint, state.now) for hint in state.hints
+    ):
+        return home_now
+    answered = state.return_at if not home_now else None
+    if answered is not None and moment < answered:
+        return set()
     away: set[str] = set()
+    on_trip = False
     for hint in state.hints:
-        if hint.start <= moment < hint.end:
-            away |= hint.people
-    return {person for person in state.home_now if person not in away}
+        if not hint.start <= moment < hint.end:
+            continue
+        people = set(hint.people)
+        if hint.start <= state.now:
+            if answered is not None:
+                continue  # the answer replaces the calendar for the trip they are on
+            on_trip = True
+            if not _is_first_day(hint, state.now):
+                people -= home_now
+        away |= people
+    named = set(away)
+    away = _all_away(away, state.leads, state.home_now)
+    if on_trip and not home_now & state.leads:
+        away -= home_now - named  # the leads have left, and this member stayed
+    away |= {
+        person
+        for person, travel in state.travel.items()
+        if person not in home_now and moment < state.now + travel
+    }
+    return {p for p in (home_now if live else state.home_now) if p not in away}
+
+
+def house_back(state: HouseholdState) -> datetime | None:
+    """When someone is home again, if the house is empty for longer than a normal outing."""
+    if state.vacation or not state.home_now or any(state.home_now.values()):
+        return None
+    soon = state.now + LIVE_PRESENCE_WINDOW
+    if expected_home(state, soon):
+        return None
+    moments = [hint.end for hint in state.hints]
+    moments += [state.now + travel for travel in state.travel.values()]
+    if state.return_at is not None:
+        moments.append(state.return_at)
+    return next((m for m in sorted(moments) if m > soon and expected_home(state, m)), None)
+
+
+def current_context(state: HouseholdState) -> LoadContext:
+    """Load context right now by who really is home, to label measured consumption."""
+    return slot_context(replace(state, hints=()), state.now)
 
 
 def slot_context(state: HouseholdState, moment: datetime) -> LoadContext:
@@ -91,6 +159,7 @@ class PresenceHistory:
     changes: Mapping[str, Sequence[tuple[datetime, bool]]]
     guests: Sequence[tuple[datetime, bool]] = ()
     hints: Sequence[AwayHint] = ()
+    leads: frozenset[str] = frozenset()
 
     @property
     def known_from(self) -> datetime | None:
@@ -120,6 +189,6 @@ class PresenceHistory:
             for hint in self.hints:
                 if hint.start <= moment < hint.end:
                     away |= hint.people
-            if people <= away:
+            if people <= _all_away(away, self.leads, people):
                 return Occupancy.AWAY
         return None

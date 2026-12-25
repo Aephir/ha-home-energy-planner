@@ -48,6 +48,7 @@ from .const import (
     CONF_HOUSE_RESERVE,
     CONF_IMPORT_LIMIT_KW,
     CONF_KEYWORDS,
+    CONF_LEADS,
     CONF_LOAD_INCLUDES_CARS,
     CONF_LOAD_POWER_SENSOR,
     CONF_NOTIFY_PRIORITY,
@@ -56,6 +57,7 @@ from .const import (
     CONF_OVERRIDE_MIN_GAIN,
     CONF_PERSONS,
     CONF_PHASES,
+    CONF_PLACES,
     CONF_PRICE_AREA,
     CONF_PRICE_FORECAST,
     CONF_PV_POWER_SENSOR,
@@ -93,7 +95,14 @@ from .inputs import float_state, is_on, power_kw, series_from_entities
 from .notifications import Notifier, NotifyTarget
 from .planner.arrival import ROAD_FACTOR, Arrival, expected_arrival, straight_km
 from .planner.cars import need_from_energy, need_from_soc, next_departure
-from .planner.context import HouseholdState, day_kind, slot_context
+from .planner.context import (
+    HouseholdState,
+    current_context,
+    day_kind,
+    expected_home,
+    house_back,
+    slot_context,
+)
 from .planner.load_forecast import LoadContext, LoadModel, Occupancy
 from .planner.models import (
     SLOT,
@@ -130,6 +139,7 @@ from .sources import (
     trip_words,
 )
 from .store import RuntimeState, StateStore, is_paused, parse_dt
+from .trip_watch import TripWatch
 
 if TYPE_CHECKING:
     from .control import Controller
@@ -245,6 +255,7 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
         self.contexts = OwnContexts()
         self.notifier = Notifier(hass, entry.entry_id[:8])
         self.sources = SourceCache()
+        self.trips = TripWatch(self)
         self.battery: ModeSelectBattery | None = None
         self.cars: dict[str, Car] = {}
         self.chargers: dict[str, SwitchCharger] = {}
@@ -319,6 +330,7 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
                         str(data[CONF_CALENDAR]),
                         frozenset(data.get(CONF_PERSONS, [])),
                         keywords,
+                        bool(data.get(CONF_PLACES, bool(keywords))),
                     )
                 )
         self.notifier.targets = targets
@@ -343,6 +355,7 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
             self.store.async_schedule_save()
 
         self.notifier.on_change = _tags_changed
+        await self.trips.async_setup()
         for key, value in state.price_history.items():
             moment = parse_dt(key)
             if moment is not None:
@@ -422,6 +435,8 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
             self.config.get(CONF_HOLIDAY_CALENDAR),
             rows[0][0],
             rows[-1][0] + timedelta(hours=1),
+            self.trips.reader,
+            self.leads,
         )
         labelled = 0
         for moment, value in rows:
@@ -503,7 +518,27 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
             guest_mode=bool(is_on(self.hass, self.config.get(CONF_GUEST_MODE_ENTITY))),
             hints=self.sources.hints,
             holidays=self.sources.holidays,
+            leads=self.leads,
+            travel=self.trips.travel(),
+            return_at=self.trips.return_at,
         )
+
+    @property
+    def leads(self) -> frozenset[str]:
+        """Residents whose absence means the house is empty."""
+        return frozenset(self.options.get(CONF_LEADS) or [])
+
+    def house_empty_by_calendar(self, now: datetime) -> bool:
+        """Whether the calendars alone say that everyone is away now."""
+        local = dt_util.as_local(now)
+        later = local + timedelta(minutes=1)
+        state = HouseholdState(
+            now=local - timedelta(hours=3),
+            home_now=dict.fromkeys(self.config.get(CONF_PERSONS) or [], False),
+            hints=self.sources.hints,
+            leads=self.leads,
+        )
+        return not expected_home(state, later)
 
     def car_power_now(self) -> float:
         """Estimated total car charging power right now."""
@@ -533,7 +568,8 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
         if self._obs_slot is not None and slot != self._obs_slot and self._obs:
             loads = [o[0] for o in self._obs]
             local = dt_util.as_local(self._obs_slot)
-            context = slot_context(self._household(local), local)
+            context = current_context(self._household(local))
+            self._track_usage(local, sum(loads) / len(loads), context.day)
             self.load_model.update(local, sum(loads) / len(loads), context)
             pv = [o[1] for o in self._obs if o[1] is not None]
             forecast = self._solar_forecast_now.get(self._obs_slot)
@@ -563,6 +599,18 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
             grid = power_kw(self.hass, self.config.get(CONF_GRID_POWER_SENSOR))
             if grid is not None:
                 self._obs_grid.append(grid)
+
+    def _track_usage(self, local: datetime, load_kw: float, day: str) -> None:
+        """Keep the average load per hour for every set of people at home.
+
+        The plan does not use it. It is there to see whether who is home matters
+        enough to tell apart.
+        """
+        persons = self.config.get(CONF_PERSONS) or []
+        home = "+".join(sorted(p for p in persons if is_on(self.hass, p))) or "nobody"
+        row = self.state.usage_by_people.setdefault(f"{day}|{home}|{local.hour}", [0.0, 0])
+        row[1] += 1
+        row[0] = round(row[0] + (load_kw - row[0]) / row[1], 4)
 
     def _book_shadow(self, start: datetime, loads: list[float], pv: list[float]) -> None:
         """Book a finished slot in the shadow accounting."""
@@ -743,19 +791,6 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
                 self.store.async_schedule_save()
                 self.request_replan()
 
-    def _away_until(self, now: datetime) -> datetime | None:
-        """When the household is back, if a calendar says everyone is away now."""
-        persons = set(self.config.get(CONF_PERSONS) or [])
-        if not persons:
-            return None
-        covering = [h for h in self.sources.hints if h.start <= now < h.end]
-        away: set[str] = set()
-        for hint in covering:
-            away |= hint.people
-        if not persons <= away:
-            return None
-        return max(h.end for h in covering)
-
     def _arrival(self, car: Car, soc: float | None, now: datetime) -> Arrival | None:
         """Expected plug-in of a car that is not plugged in."""
         if is_on(self.hass, self.config.get(CONF_VACATION_ENTITY)):
@@ -771,7 +806,7 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
                 )
         usual = parse_time_of_day(self.options.get(CONF_CAR_ARRIVAL)) or time(17)
         local_now = dt_util.as_local(now)
-        away_until = self._away_until(now)
+        away_until = house_back(self._household(local_now))
         return expected_arrival(
             local_now,
             home=home,
@@ -1099,7 +1134,9 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
             self.sources,
             self.away_calendars,
             self.config.get(CONF_HOLIDAY_CALENDAR),
+            trips=self.trips.reader,
         )
+        await self.trips.async_check(now)
         self._learn(now)
         await self._async_update_clouds(now)
         self._clear_passed_departures(now)

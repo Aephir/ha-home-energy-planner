@@ -25,6 +25,7 @@ from .const import (
     BATTERY_PHASE_ALL,
     CAR_INTEGRATED,
     CAR_MANUAL,
+    CONF_ASK_RETURN_KM,
     CONF_BATTERY_BUSY_STATES,
     CONF_BATTERY_CAPACITY_KWH,
     CONF_BATTERY_CONTROLLER_SWITCH,
@@ -88,11 +89,13 @@ from .const import (
     CONF_IDENTIFY_MINUTES,
     CONF_IMPORT_LIMIT_KW,
     CONF_KEYWORDS,
+    CONF_LEADS,
     CONF_LOAD_INCLUDES_CARS,
     CONF_LOAD_POWER_SENSOR,
     CONF_MIN_SWITCH_MINUTES,
     CONF_MODE_GRID_CHARGE,
     CONF_MODE_SELF_USE,
+    CONF_NAME_GROUPS,
     CONF_NOTIFY_DEVICE,
     CONF_NOTIFY_PRIORITY,
     CONF_NOTIFY_SERVICE,
@@ -101,9 +104,11 @@ from .const import (
     CONF_PERSONS,
     CONF_PHASE_CURRENT_SENSORS,
     CONF_PHASES,
+    CONF_PLACES,
     CONF_PRICE_AREA,
     CONF_PRICE_FORECAST,
     CONF_PV_POWER_SENSOR,
+    CONF_RETURN_TIME,
     CONF_SELL_FEE,
     CONF_SOLAR_FORECAST_FIELD,
     CONF_SOLAR_FORECAST_SENSORS,
@@ -147,6 +152,7 @@ from .const import (
 )
 from .inputs import series_from_entities
 from .planner.series import floor_slot
+from .planner.trips import parse_groups
 from .sources import trip_words
 
 CONF_CONFIRM = "confirm"
@@ -573,7 +579,7 @@ class HepOptionsFlow(OptionsFlow):
         """Menu."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["costs", "cars", "control", "watchdog", "history"],
+            menu_options=["costs", "cars", "trips", "control", "watchdog", "history"],
         )
 
     async def async_step_costs(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -650,6 +656,35 @@ class HepOptionsFlow(OptionsFlow):
             }
         )
         return self.async_show_form(step_id="cars", data_schema=schema)
+
+    async def async_step_trips(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Who trips in the calendars are about, and the return."""
+        keys = (CONF_LEADS, CONF_NAME_GROUPS, CONF_RETURN_TIME, CONF_ASK_RETURN_KM)
+        errors: dict[str, str] = {}
+        d = self._current()
+        if user_input is not None:
+            names = {}
+            for person in self.config_entry.data.get(CONF_PERSONS) or []:
+                state = self.hass.states.get(person)
+                names[person] = state.name if state else person.partition(".")[2]
+            try:
+                parse_groups(user_input.get(CONF_NAME_GROUPS) or [], names)
+            except ValueError:
+                errors[CONF_NAME_GROUPS] = "invalid_group"
+                d = {**d, **user_input}
+            else:
+                return self._save(user_input, keys)
+        schema = probatio.Schema(
+            {
+                _opt(CONF_LEADS, d): _entity("person", multiple=True),
+                _opt(CONF_NAME_GROUPS, d): selector.TextSelector(
+                    selector.TextSelectorConfig(multiple=True)
+                ),
+                _req(CONF_RETURN_TIME, d): selector.TimeSelector(),
+                _req(CONF_ASK_RETURN_KM, d): _number(0, 5000, 10, "km"),
+            }
+        )
+        return self.async_show_form(step_id="trips", data_schema=schema, errors=errors)
 
     async def async_step_control(
         self, user_input: dict[str, Any] | None = None
@@ -1041,11 +1076,15 @@ class AwayCalendarSubentryFlow(_SimpleSubentryFlow):
 
     def _schema(self, d: dict[str, Any]) -> probatio.Schema:
         words = {CONF_KEYWORDS: trip_words(d.get(CONF_KEYWORDS))}
+        places = {
+            CONF_PLACES: d.get(CONF_PLACES, bool(words[CONF_KEYWORDS]) or CONF_CALENDAR not in d)
+        }
         return probatio.Schema(
             {
                 _req(CONF_NAME, d): selector.TextSelector(),
                 _req(CONF_CALENDAR, d): _entity("calendar"),
-                _req(CONF_PERSONS, d): _entity("person", multiple=True),
+                _opt(CONF_PERSONS, d): _entity("person", multiple=True),
+                _req(CONF_PLACES, places): selector.BooleanSelector(),
                 _opt(CONF_KEYWORDS, words): selector.TextSelector(
                     selector.TextSelectorConfig(multiple=True)
                 ),

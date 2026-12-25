@@ -10,7 +10,8 @@
     "datetime": {
       "paused_until": { "default": "mdi:pause-circle-outline" },
       "battery_paused_until": { "default": "mdi:battery-clock" },
-      "car_paused_until": { "default": "mdi:car-clock" }
+      "car_paused_until": { "default": "mdi:car-clock" },
+      "expected_home": { "default": "mdi:home-clock" }
     },
     "number": {
       "target_level": { "default": "mdi:battery-charging-80" },

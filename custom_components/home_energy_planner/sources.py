@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 import logging
 from typing import Any
 
@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from .planner.context import AwayHint, PresenceHistory
 from .planner.models import SLOT
 from .planner.series import floor_slot, parse_time
+from .planner.trips import Places, Residents, trip_end
 
 _LOGGER = logging.getLogger(__name__)
 REFRESH = timedelta(hours=1)
@@ -29,6 +30,40 @@ class AwayCalendar:
     entity_id: str
     people: frozenset[str]
     keywords: tuple[str, ...]
+    places: bool = False
+    """Also count events that name a country or a city far from home."""
+
+
+@dataclass(frozen=True, slots=True)
+class TripReader:
+    """Turns calendar events into away hints."""
+
+    places: Places | None = None
+    residents: Residents | None = None
+    home_at: time = time(7)
+    """When people are expected back on the last day of a trip entered in whole days."""
+
+    def read(self, calendar: AwayCalendar, event: dict[str, Any]) -> AwayHint | None:
+        """The hint in an event, or ``None`` when it is no trip."""
+        start, end = _event_time(event.get("start")), _event_time(event.get("end"))
+        if not start or not end or end <= start:
+            return None
+        title = str(event.get("summary", ""))
+        people, rest = self.residents.split(title) if self.residents else (frozenset(), title)
+        reason = next((k for k in calendar.keywords if k in title.lower()), None)
+        if reason is None and calendar.places and self.places is not None:
+            reason = self.places.find(rest, several_days=end - start >= timedelta(hours=36))
+        if reason is None and (calendar.keywords or calendar.places):
+            return None
+        if not people:
+            people = calendar.people
+        if not people and self.residents:
+            people = frozenset(self.residents.names)
+        if not people:
+            return None
+        whole_days = len(str(event.get("start"))) == 10
+        back = trip_end(start, end, whole_days, self.home_at)
+        return AwayHint(start, back, people, reason)
 
 
 def trip_words(value: Any) -> list[str]:
@@ -89,18 +124,16 @@ async def _away_hints(
     away_calendars: Sequence[AwayCalendar],
     start: datetime,
     end: datetime,
+    trips: TripReader | None = None,
 ) -> list[AwayHint]:
+    trips = trips or TripReader()
     hints: list[AwayHint] = []
-    events = await _get_events(hass, [c.entity_id for c in away_calendars], start, end)
+    calendars = list({c.entity_id: None for c in away_calendars})
+    events = await _get_events(hass, calendars, start, end)
     for calendar in away_calendars:
         for event in events.get(calendar.entity_id, []):
-            summary = str(event.get("summary", "")).lower()
-            if calendar.keywords and not any(k in summary for k in calendar.keywords):
-                continue
-            event_start = _event_time(event.get("start"))
-            event_end = _event_time(event.get("end"))
-            if event_start and event_end and event_end > event_start:
-                hints.append(AwayHint(event_start, event_end, calendar.people))
+            if hint := trips.read(calendar, event):
+                hints.append(hint)
     return hints
 
 
@@ -123,6 +156,7 @@ async def async_refresh_sources(
     away_calendars: Sequence[AwayCalendar],
     holiday_calendar: str | None,
     force: bool = False,
+    trips: TripReader | None = None,
 ) -> SourceCache:
     """Refresh calendars if the cache is old."""
     now = dt_util.utcnow()
@@ -130,7 +164,7 @@ async def async_refresh_sources(
         return cache
     start = now - timedelta(hours=12)
     end = now + timedelta(days=CALENDAR_DAYS)
-    hints = await _away_hints(hass, away_calendars, start, end)
+    hints = await _away_hints(hass, away_calendars, start, end, trips)
     holidays = await _holidays(hass, holiday_calendar, start, end)
     cache.hints = hints
     cache.holidays = holidays
@@ -207,6 +241,8 @@ async def async_past_presence(
     holiday_calendar: str | None,
     start: datetime,
     end: datetime,
+    trips: TripReader | None = None,
+    leads: frozenset[str] = frozenset(),
 ) -> tuple[PresenceHistory, set[date]]:
     """Who was home between ``start`` and ``end``, and which days were holidays.
 
@@ -238,9 +274,9 @@ async def async_past_presence(
             _LOGGER.warning("Could not read presence history: %s", err)
     changes = {person: _changes(states.get(person, []), STATE_HOME) for person in persons}
     guests = _changes(states.get(guests_entity, []), STATE_ON) if guests_entity else []
-    hints = await _away_hints(hass, away_calendars, start, end)
+    hints = await _away_hints(hass, away_calendars, start, end, trips)
     holidays = await _holidays(hass, holiday_calendar, start, end)
-    return PresenceHistory(changes, guests, hints), holidays
+    return PresenceHistory(changes, guests, hints, leads), holidays
 
 
 async def async_price_history(

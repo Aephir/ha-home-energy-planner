@@ -87,6 +87,7 @@ CONF_GUESTS_ENTITY: Final = "guests_entity"
 CONF_VACATION_ENTITY: Final = "vacation_entity"
 CONF_GUEST_MODE_ENTITY: Final = "guest_mode_entity"
 CONF_HOLIDAY_CALENDAR: Final = "holiday_calendar"
+CONF_PLACES: Final = "places"
 CONF_CALENDAR: Final = "calendar"
 CONF_KEYWORDS: Final = "keywords"
 
@@ -159,6 +160,10 @@ CONF_HOUSE_RESERVE: Final = "house_reserve"
 CONF_CAR_ARRIVAL: Final = "car_arrival"
 CONF_CAR_FAR_KM: Final = "car_far_km"
 CONF_CAR_REMINDER: Final = "car_reminder"
+CONF_LEADS: Final = "leads"
+CONF_NAME_GROUPS: Final = "name_groups"
+CONF_RETURN_TIME: Final = "return_time"
+CONF_ASK_RETURN_KM: Final = "ask_return_km"
 CONF_CAR_ONE_STRETCH: Final = "car_one_stretch"
 CONF_PRICE_FORECAST: Final = "price_forecast"
 CONF_PRICE_AREA: Final = "price_area"
@@ -220,6 +225,8 @@ DEFAULT_OPTIONS: Final[dict[str, object]] = {
     CONF_CAR_ARRIVAL: "17:00:00",
     CONF_CAR_FAR_KM: 150,
     CONF_CAR_REMINDER: True,
+    CONF_RETURN_TIME: "07:00:00",
+    CONF_ASK_RETURN_KM: 250,
     CONF_CAR_ONE_STRETCH: True,
     CONF_PRICE_FORECAST: PRICE_FORECAST_WEATHER,
     CONF_PRICE_AREA: PRICE_AREA_NONE,

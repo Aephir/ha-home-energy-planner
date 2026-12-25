@@ -220,7 +220,21 @@ Pick a device from the mobile app integration, whether it should be notified alw
 
 ### Away calendar
 
-A calendar whose events mean that some residents are away, for example a shared family calendar for trips. Pick the people the events refer to and add trip words, such as `travel` or `#away`: only events whose title contains one of them count. Without trip words, every event counts. The planner then expects less consumption during those events. Live presence always wins: if someone is actually home within two hours of a slot, the calendar is ignored.
+A calendar with trips, for example a shared family calendar. Add one for each calendar that has them.
+
+| Setting | Description |
+|---|---|
+| Recognise places | Events that name a country, a region or a larger city count as trips: `Anna in Lyon`, `Costa Rica`. English and Danish names work, in upper or lower case. Places in your own country count when they are more than 100 km from home. |
+| Trip words | Other words that mark a trip, such as `travel` or `#away`. With no trip words and **Recognise places** off, every event counts. |
+| People away | Who is away when the title names nobody. Empty means everyone. |
+
+Residents named in the title are the ones who are away. First names, full names and joined initials (`A & B`, `B+A`) are understood; add names for several people, such as `Kids`, under **Configure → Trips and return**.
+
+The list of places is part of the integration, so titles are not sent anywhere. Names that are also ordinary words or first names, such as Nice or Sofia, count only after a word like `in`, `to`, `i` or `til`, or in events of several days.
+
+On the first day of a trip the calendar decides, even while people are still home: they can leave at any time that day. From the second day, someone who is home counts as home, whatever the calendar says.
+
+A trip entered in whole days ends on its last day at 07:00 (adjustable); an event with times ends when it says. Nobody is expected before they could be back from where their phone is, by road or by air.
 
 ## Options
 
@@ -265,6 +279,15 @@ For example, a 32 kWh battery that cost 60,000 and is rated for 8000 cycles to 7
 | Prefer solar surplus | off | Let cars charge when the solar forecast expects more production than the house uses, valuing that energy at what it would sell for. Leave off when the panels rarely produce more than the house uses. |
 
 **Charge now** (the car's charge mode, or the button for an unknown car) charges right away, whatever the price, and lasts one session: when the car is unplugged, the mode goes back to charging cheaply.
+
+### Trips and return
+
+| Option | Default | Description |
+|---|---|---|
+| The house is empty without | empty | When all of these residents are away, the others are taken to be away too, unless they are home. |
+| Group names | empty | Names for several residents in calendar titles, one per entry: `Kids = Anna, Bo`. |
+| Home on the last day at | 07:00 | For trips entered in whole days. |
+| Ask when farther away than | 250 km | When everyone is farther away than this, in a straight line, and no calendar says when you are back, a notification asks once. 0 never asks. |
 
 ### Battery control and switching
 
@@ -330,6 +353,7 @@ Leave it like this for a few days and compare the plan with what you would have 
 | Highest phase current (sensor) | Diagnostic; disabled by default. |
 | Fuse overload (binary sensor) | On while the watchdog holds charging back. |
 | Paused until (datetime) | Pause everything until this time. |
+| Expected home (datetime) | When the household is back, set by hand or in the notification. It counts while nobody is home and clears itself when someone comes home. Its `trips` attribute lists the trips read from the calendars. |
 | Plan again (button) | Make a new plan now. |
 
 ### Battery (when configured)
@@ -392,6 +416,7 @@ Notifications go to the phones you add as **Phone** entries. They follow a few r
 
 | Topic | When | Buttons |
 |---|---|---|
+| When are you home again? | Everyone is far away and no calendar says when you are back. | Today, Tomorrow, Another day… (type `14`, `14/1` or `+9`), Ask again in 3 days, Ask again in a week. Android shows the first three. |
 | Plug in (car) | The car is home but not plugged in, and its charging is planned within an hour. Cleared when it is plugged in. Can be turned off in the options. | – |
 | Car plugged in | A car is plugged in and no known car reports it. | One per likely car, Charge now, Cheapest 2 h, Cheapest 5 h, Don't charge |
 | Switched by hand | Someone turned a charger on or off outside the planner. Automatic control pauses for that charger until the car is unplugged. | Keep manual, 2 h, 6 h, Back to automatic |
@@ -554,4 +579,4 @@ The planning logic lives in `custom_components/home_energy_planner/planner/` and
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The place names in `places.json` come from [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and Unicode CLDR; `tools/build_places.py` builds the file.

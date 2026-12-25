@@ -161,6 +161,7 @@
         "menu_options": {
           "costs": "Costs and battery wear",
           "cars": "Car charging",
+          "trips": "Trips and return",
           "control": "Battery control and switching",
           "watchdog": "Fuse watchdog",
           "history": "Learn from history"
@@ -278,10 +279,27 @@
           "bootstrap_end": "Optional. Stop at this day, for example before a change in the house.",
           "bootstrap_max_kw": "Hourly averages above this are skipped, for example hours with car charging."
         }
+      },
+      "trips": {
+        "title": "Trips and return",
+        "description": "How calendar titles refer to the residents, and when you are expected home after a trip.",
+        "data": {
+          "leads": "The house is empty without",
+          "name_groups": "Group names",
+          "return_time": "Home on the last day at",
+          "ask_return_km": "Ask when farther away than"
+        },
+        "data_description": {
+          "leads": "When all of these residents are away, the others are taken to be away too, unless they are home.",
+          "name_groups": "Names for several residents, one per entry, such as: Kids = Anna, Bo. Residents' own names and initials such as A & B are understood without this.",
+          "return_time": "For trips entered in whole days.",
+          "ask_return_km": "When everyone is farther away than this, in a straight line, and no calendar says when you are back, a notification asks. 0 never asks."
+        }
       }
     },
     "error": {
-      "confirm_required": "Confirm that you want to turn the watchdog off."
+      "confirm_required": "Confirm that you want to turn the watchdog off.",
+      "invalid_group": "Write each entry as: Name = resident, resident. Use the residents' names as in Home Assistant."
     }
   },
   "config_subentries": {
@@ -499,32 +517,36 @@
       "step": {
         "user": {
           "title": "Away calendar",
-          "description": "Events in this calendar hint that some residents are away, so the planner expects less consumption. Live presence wins when someone is home.",
+          "description": "Trips in this calendar tell the planner who is away, so it expects less consumption. On the first day of a trip the calendar decides. After that, someone who is home counts as home.",
           "data": {
             "name": "Name",
             "calendar": "Calendar",
             "persons": "People away",
+            "places": "Recognise places",
             "keywords": "Trip words"
           },
           "data_description": {
             "calendar": "Calendar to read.",
-            "persons": "Residents the events refer to.",
-            "keywords": "Words or tags that mark a trip, for example travel or #away. Add as many as you like. Only events whose title contains one of them count; upper and lower case are the same. Leave empty to count every event."
+            "persons": "Who is away when the title names nobody. Leave empty for everyone. Residents named in the title always count instead.",
+            "places": "Events that name a country, a region or a larger city far from home count as trips. The list is built in; titles are not sent anywhere.",
+            "keywords": "Other words or tags that mark a trip, for example travel or #away. Upper and lower case are the same. Without trip words and with Recognise places off, every event counts."
           }
         },
         "reconfigure": {
           "title": "Away calendar",
-          "description": "Events in this calendar hint that some residents are away, so the planner expects less consumption. Live presence wins when someone is home.",
+          "description": "Trips in this calendar tell the planner who is away, so it expects less consumption. On the first day of a trip the calendar decides. After that, someone who is home counts as home.",
           "data": {
             "name": "Name",
             "calendar": "Calendar",
             "persons": "People away",
+            "places": "Recognise places",
             "keywords": "Trip words"
           },
           "data_description": {
             "calendar": "Calendar to read.",
-            "persons": "Residents the events refer to.",
-            "keywords": "Words or tags that mark a trip, for example travel or #away. Add as many as you like. Only events whose title contains one of them count; upper and lower case are the same. Leave empty to count every event."
+            "persons": "Who is away when the title names nobody. Leave empty for everyone. Residents named in the title always count instead.",
+            "places": "Events that name a country, a region or a larger city far from home count as trips. The list is built in; titles are not sent anywhere.",
+            "keywords": "Other words or tags that mark a trip, for example travel or #away. Upper and lower case are the same. Without trip words and with Recognise places off, every event counts."
           }
         }
       },
@@ -565,6 +587,9 @@
       },
       "next_departure": {
         "name": "Next departure"
+      },
+      "expected_home": {
+        "name": "Expected home"
       }
     },
     "number": {

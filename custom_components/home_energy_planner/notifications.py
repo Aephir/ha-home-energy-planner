@@ -24,6 +24,8 @@ from .inputs import is_on
 _LOGGER = logging.getLogger(__name__)
 
 ACTION_EVENT = "mobile_app_notification_action"
+REPLY = "reply"
+"""A button that asks for typed text. The handler gets ``reply:<text>``."""
 
 type ActionHandler = Callable[[str, str], Awaitable[None]]
 """Called with (topic, choice)."""
@@ -119,7 +121,11 @@ class Notifier:
         payload: dict[str, object] = {"tag": tag}
         if actions:
             payload["actions"] = [
-                {"action": self.action_id(topic, choice), "title": label}
+                {
+                    "action": self.action_id(topic, choice),
+                    "title": label,
+                    **({"behavior": "textInput"} if choice == REPLY else {}),
+                }
                 for choice, label in actions
             ]
         if alert:
@@ -164,6 +170,8 @@ class Notifier:
         if len(parts) != 4 or parts[0] != ACTION_PREFIX or parts[1] != self.entry_key:
             return
         topic, choice = parts[2], parts[3]
+        if choice == REPLY:
+            choice = f"{REPLY}:{event.data.get('reply_text') or ''}"
         await self.async_clear(topic)
         for prefix, handler in self._handlers.items():
             if topic.startswith(prefix):
