@@ -4,4 +4,4 @@ ruff
 mypy
 # The versions Home Assistant 2026.10 pins; newer ones break the test plugin.
 habluetooth==7.1.2
-bluetooth-auto-recovery==1.6.4
+bluetooth-auto-recovery==1.7.2
