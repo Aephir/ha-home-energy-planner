@@ -158,7 +158,7 @@ All optional. The planner learns a separate consumption profile for each situati
 |---|---|
 | Residents | `person` entities whose presence changes the load. |
 | Guests present | A binary sensor or toggle that is on while guests are here. |
-| Vacation mode | On while the house is empty for a longer time. |
+| Vacation mode | While on, every day counts as a day off. The away calendars and the residents' locations decide whether the house is empty. Without residents, the house counts as empty. |
 | Guest mode | On while someone stays over. |
 | Holiday calendar | Days with events count as days off. |
 

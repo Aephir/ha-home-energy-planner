@@ -67,6 +67,9 @@ _LOGGER = logging.getLogger(__name__)
 UNKNOWN_CAR = "unknown"
 GUARD_DEBOUNCE = 2.0
 PRE_START_REFRESH = timedelta(minutes=30)
+MISSING_GRACE = timedelta(minutes=5)
+"""How long a car's battery level may be missing before the car is asked for it."""
+MISSING_MAX_WAIT = timedelta(days=1)
 CONFLICT_PLATFORM = "ev_smart_charging"
 CONFLICT_KEY = "smart_charging_activated"
 CONFLICT_UNIQUE_SUFFIX = ".switch.smartchargingactivated"
@@ -104,6 +107,9 @@ class Controller:
         self.hass = coordinator.hass
         self._assignments: dict[str, str | None] = dict.fromkeys(coordinator.chargers)
         self._identify_started: dict[str, datetime] = {}
+        self._missing: dict[str, tuple[datetime, int]] = {}
+        """Cars without a battery level: when to ask them, and the tries so far."""
+
         self._unknown_choice: dict[str, str] = {}
         self.overrides: dict[str, datetime | None] = {}
         """Charger id to override end; ``None`` means until unplugged."""
@@ -1273,6 +1279,7 @@ class Controller:
         if active:
             await self._async_planned_amps(now)
         await self._async_pre_start_refresh(now)
+        await self._async_refresh_missing(now)
 
     async def _async_planned_amps(self, now: datetime) -> None:
         """Lower a car's current in slots where the fuse leaves less than full power.
@@ -1316,6 +1323,33 @@ class Controller:
                 restore = self._plan_amps_before.pop(car_id, charger.max_amps)
                 await self._async_car_amps(car, restore)
                 self._fire("car_amps", car=car_id, amps=restore, reason="restore")
+
+    async def _async_refresh_missing(self, now: datetime) -> None:
+        """Ask a car for data when its battery level is missing, such as after a restart.
+
+        Each try that does not help doubles the wait, up to a day, so that a
+        parked car out of reach is not woken again and again.
+        """
+        coordinator = self.coordinator
+        for car_id, car in coordinator.cars.items():
+            if car.manual or not car.update_button or not car.soc_sensor:
+                continue
+            level = self.hass.states.get(car.soc_sensor)
+            button = self.hass.states.get(car.update_button)
+            if level is None or level.state != STATE_UNKNOWN:
+                self._missing.pop(car_id, None)
+                continue
+            if button is None or button.state == STATE_UNAVAILABLE:
+                continue
+            due, tries = self._missing.get(car_id, (now + MISSING_GRACE, 0))
+            if now >= due:
+                wait = timedelta(minutes=float(coordinator.option(CONF_CAR_POLL_MINUTES)))
+                due, tries = now + min(wait * 2**tries, MISSING_MAX_WAIT), min(tries + 1, 10)
+                try:
+                    await self._async_force_update(car_id, now)
+                except (HomeAssistantError, TimeoutError, ValueError) as err:
+                    _LOGGER.warning("Could not refresh %s: %s", car.name, err)
+            self._missing[car_id] = (due, tries)
 
     async def _async_pre_start_refresh(self, now: datetime) -> None:
         """Fetch fresh car data shortly before a planned charging start."""

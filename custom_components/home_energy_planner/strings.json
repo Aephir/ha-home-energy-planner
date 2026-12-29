@@ -135,7 +135,7 @@
         "data_description": {
           "persons": "People whose presence changes the load.",
           "guests_entity": "On while guests are in the house.",
-          "vacation_entity": "On while the house is empty for a longer time.",
+          "vacation_entity": "While on, every day counts as a day off. The calendars and the residents' locations decide whether the house is empty; without residents, it counts as empty.",
           "guest_mode_entity": "On while someone is staying over.",
           "holiday_calendar": "Days with events count as days off."
         }

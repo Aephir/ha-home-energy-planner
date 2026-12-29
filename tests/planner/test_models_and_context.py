@@ -86,7 +86,10 @@ def test_context_rules() -> None:
     away = HouseholdState(now, {"adult": False})
     assert slot_context(away, now).occupancy is Occupancy.AWAY
     vacation = HouseholdState(now, {"adult": True}, vacation=True)
-    assert slot_context(vacation, now + timedelta(hours=5)).occupancy is Occupancy.AWAY
+    later = slot_context(vacation, now + timedelta(hours=5))
+    assert (later.day, later.occupancy) == (DayKind.OFF, Occupancy.HOME)
+    unknown = HouseholdState(now, {}, vacation=True)
+    assert slot_context(unknown, now + timedelta(hours=5)).occupancy is Occupancy.AWAY
     guests = HouseholdState(now, {"adult": True}, guests_now=True)
     assert slot_context(guests, now).occupancy is Occupancy.GUESTS
     assert slot_context(guests, now + timedelta(hours=5)).occupancy is Occupancy.HOME

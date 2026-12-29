@@ -793,8 +793,10 @@ class HepCoordinator(DataUpdateCoordinator[PlannerData]):
 
     def _arrival(self, car: Car, soc: float | None, now: datetime) -> Arrival | None:
         """Expected plug-in of a car that is not plugged in."""
-        if is_on(self.hass, self.config.get(CONF_VACATION_ENTITY)):
-            return None
+        if not self.config.get(CONF_PERSONS) and is_on(
+            self.hass, self.config.get(CONF_VACATION_ENTITY)
+        ):
+            return None  # nothing else says when the household is back
         home = is_on(self.hass, car.tracker)
         road_km: float | None = None
         state = self.hass.states.get(car.tracker) if car.tracker else None

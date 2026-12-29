@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- A car whose battery level is missing, for example after a restart, is asked for fresh data through its update button. Each try that does not help doubles the wait, up to a day, so a parked car is not kept awake.
+- Vacation mode counts as days off. The away calendars and the residents' locations decide whether the house is empty and when the car is back, so it can be on while you are home. Without residents, the house still counts as empty.
+
 ## 0.2.0
 
 - Away calendars recognise trips by the country, region or larger city in the title, and who is away by the names in it, in upper or lower case. When nobody is named, everyone is away unless the calendar is set to certain residents.

@@ -42,6 +42,8 @@ class HouseholdState:
 
     guests_now: bool = False
     vacation: bool = False
+    """Days off. Without known members it also means that the house is empty."""
+
     guest_mode: bool = False
     hints: Sequence[AwayHint] = field(default_factory=tuple)
     holidays: Collection[date] = field(default_factory=frozenset)
@@ -74,8 +76,6 @@ def _is_first_day(hint: AwayHint, now: datetime) -> bool:
 
 def expected_home(state: HouseholdState, moment: datetime) -> set[str]:
     """Household members expected home at ``moment``."""
-    if state.vacation:
-        return set()
     home_now = {person for person, home in state.home_now.items() if home}
     live = moment - state.now < LIVE_PRESENCE_WINDOW
     if live and not any(
@@ -112,7 +112,7 @@ def expected_home(state: HouseholdState, moment: datetime) -> set[str]:
 
 def house_back(state: HouseholdState) -> datetime | None:
     """When someone is home again, if the house is empty for longer than a normal outing."""
-    if state.vacation or not state.home_now or any(state.home_now.values()):
+    if not state.home_now or any(state.home_now.values()):
         return None
     soon = state.now + LIVE_PRESENCE_WINDOW
     if expected_home(state, soon):
@@ -131,10 +131,10 @@ def current_context(state: HouseholdState) -> LoadContext:
 
 def slot_context(state: HouseholdState, moment: datetime) -> LoadContext:
     """Load context for one slot (``moment`` in local time)."""
-    kind = day_kind(moment, state.holidays)
+    kind = DayKind.OFF if state.vacation else day_kind(moment, state.holidays)
     home = expected_home(state, moment)
-    if not home and not state.home_now:
-        occupancy = Occupancy.HOME
+    if not state.home_now:
+        occupancy = Occupancy.AWAY if state.vacation else Occupancy.HOME
     elif not home:
         occupancy = Occupancy.AWAY
     else:
