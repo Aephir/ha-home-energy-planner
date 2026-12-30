@@ -3,5 +3,5 @@ pytest-cov
 ruff
 mypy
 # The versions Home Assistant 2026.10 pins; newer ones break the test plugin.
-habluetooth==7.1.2
+habluetooth==10.0.1
 bluetooth-auto-recovery==1.6.4
